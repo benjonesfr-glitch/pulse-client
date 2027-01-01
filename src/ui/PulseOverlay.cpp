@@ -38,8 +38,8 @@ namespace pulse {
 namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
-constexpr const char* kFontRegular = "pulse_regular.fnt";
-constexpr const char* kFontMedium = "pulse_medium.fnt";
+constexpr const char* kFontRegular = "pulse.client/pulse_regular.fnt";
+constexpr const char* kFontMedium = "pulse.client/pulse_medium.fnt";
 
 std::string toLower(std::string_view text) {
     std::string out;
