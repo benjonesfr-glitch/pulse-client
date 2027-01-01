@@ -20,6 +20,7 @@ file(GLOB_RECURSE PULSE_CORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/plugins/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.cpp"
 )
 
 add_library(pulse_core STATIC ${PULSE_CORE_SOURCES})
@@ -48,7 +49,10 @@ file(GLOB_RECURSE PULSE_GEODE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/hooks/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/panels/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/catalog/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/systems/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/geode/*.cpp"
 )
 

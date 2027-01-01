@@ -1,6 +1,7 @@
 ﻿#include "app/PulseClient.hpp"
 
 #include "modules/ModuleCatalog.hpp"
+#include "systems/Theme.hpp"
 #include "ui/PulseOverlay.hpp"
 
 #include <Geode/loader/Loader.hpp>
@@ -917,22 +918,37 @@ bool PulseClient::shouldBlockDeath() const {
 // Themes
 // ---------------------------------------------------------------------------
 
-void PulseClient::cycleTheme() {
-    static const char* kThemes[] = {"Midnight", "Ember", "Mint"};
-    int index = 0;
-    for (int i = 0; i < 3; ++i) {
-        if (m_themeName == kThemes[i]) { index = i; break; }
+const Theme* PulseClient::activeTheme() const {
+    static const std::vector<Theme> fallback{Theme{"midnight", "Midnight", 1, {98, 138, 255, 255}, {18, 22, 38, 246}, {224, 230, 244, 255}}};
+    const auto& presets = ThemeLibrary::presets();
+    for (const Theme& theme : presets) {
+        if (theme.id == m_themeName || theme.name == m_themeName) return &theme;
     }
-    m_themeName = kThemes[(index + 1) % 3];
+    if (!presets.empty()) return &presets.front();
+    return &fallback.front();
+}
+
+void PulseClient::cycleTheme(int direction) {
+    const auto& presets = ThemeLibrary::presets();
+    if (presets.empty()) return;
+    const Theme* current = activeTheme();
+    int index = 0;
+    for (int i = 0; i < static_cast<int>(presets.size()); ++i) {
+        if (presets[static_cast<std::size_t>(i)].id == current->id) { index = i; break; }
+    }
+    const int count = static_cast<int>(presets.size());
+    index = ((index + direction) % count + count) % count;
+    m_themeName = presets[static_cast<std::size_t>(index)].id;
     save();
     if (auto* overlay = PulseOverlay::shared()) overlay->applyTheme();
-    setStatus("Theme: " + m_themeName);
+    setStatus("Theme: " + std::string(presets[static_cast<std::size_t>(index)].name));
 }
 
 void PulseClient::accentColor(int& r, int& g, int& b) const {
-    if (m_themeName == "Ember") { r = 236; g = 112; b = 64; return; }
-    if (m_themeName == "Mint") { r = 64; g = 214; b = 164; return; }
-    r = 98; g = 138; b = 255; // Midnight
+    const Theme* theme = activeTheme();
+    r = theme->accent.r;
+    g = theme->accent.g;
+    b = theme->accent.b;
 }
 
 void PulseClient::tickToast(float dt) {

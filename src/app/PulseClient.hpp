@@ -107,7 +107,8 @@ public:
 
     // Theme helpers (colour values are RGB 0-255).
     const std::string& themeName() const { return m_themeName; }
-    void cycleTheme();
+    const struct Theme* activeTheme() const;
+    void cycleTheme(int direction = 1);
     void accentColor(int& r, int& g, int& b) const;
 
     PulseClient(const PulseClient&) = delete;

@@ -56,6 +56,17 @@ enum class Category : std::uint8_t {
     Appearance,
     Settings,
     Diagnostics,
+    // Expanded client surface (module taxonomy from the UI/expansion spec).
+    PulseClient,
+    Universal,
+    Speedhack,
+    Cosmetic,
+    Effects,
+    Status,
+    Display,
+    Creator,
+    Utilities,
+    SessionIntegrity,
     Count
 };
 
@@ -92,6 +103,16 @@ inline constexpr std::string_view categoryName(Category category) {
         case Category::Appearance: return "Appearance";
         case Category::Settings: return "Settings";
         case Category::Diagnostics: return "Diagnostics";
+        case Category::PulseClient: return "PULSE";
+        case Category::Universal: return "Universal";
+        case Category::Speedhack: return "Speedhack";
+        case Category::Cosmetic: return "Cosmetic";
+        case Category::Effects: return "Effects";
+        case Category::Status: return "Status";
+        case Category::Display: return "Display";
+        case Category::Creator: return "Creator";
+        case Category::Utilities: return "Utilities";
+        case Category::SessionIntegrity: return "Session Integrity";
         case Category::Count: break;
     }
     return "Unknown";
@@ -128,6 +149,16 @@ inline constexpr std::string_view categorySlug(Category category) {
         case Category::Appearance: return "appearance";
         case Category::Settings: return "settings";
         case Category::Diagnostics: return "diagnostics";
+        case Category::PulseClient: return "pulse-client";
+        case Category::Universal: return "universal";
+        case Category::Speedhack: return "speedhack";
+        case Category::Cosmetic: return "cosmetic";
+        case Category::Effects: return "effects";
+        case Category::Status: return "status";
+        case Category::Display: return "display";
+        case Category::Creator: return "creator";
+        case Category::Utilities: return "utilities";
+        case Category::SessionIntegrity: return "session-integrity";
         case Category::Count: break;
     }
     return "unknown";
