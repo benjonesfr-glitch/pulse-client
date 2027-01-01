@@ -23,6 +23,7 @@ public:
     void markDirty();
 
     // CCLayer / CCNode
+    bool init() override;
     void update(float dt) override;
     void registerWithTouchDispatcher() override;
     bool ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;

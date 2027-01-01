@@ -554,7 +554,7 @@ void PulseOverlay::rebuildModuleRows() {
         m_content->addChild(name, 1);
 
         // Right-aligned classification badge.
-        auto* badge = makeLabel(classificationName(state->def.classification), "chatFont.fnt", 0.3f);
+        auto* badge = makeLabel(std::string(classificationName(state->def.classification)).c_str(), "chatFont.fnt", 0.3f);
         badge->setAnchorPoint({1.f, 0.5f});
         badge->setColor(classColor(state->def.classification));
         badge->setPosition({m_panelWidth - 112.f, y});

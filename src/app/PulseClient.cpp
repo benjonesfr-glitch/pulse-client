@@ -209,6 +209,7 @@ void PulseClient::setStatus(std::string text) {
 void PulseClient::setPanelOpen(bool open) {
     if (m_panelOpen == open) return;
     m_panelOpen = open;
+    if (open) ensureOverlay();
     if (auto* overlay = PulseOverlay::shared()) overlay->setPanelVisible(open);
 }
 

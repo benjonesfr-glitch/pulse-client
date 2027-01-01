@@ -39,7 +39,14 @@ class $modify(PulsePlayLayer, PlayLayer) {
     }
 
     void levelComplete() {
-        pulse::PulseClient::get().onLevelComplete(this);
+        auto& client = pulse::PulseClient::get();
+        const bool assisted = client.session().attemptActive() && client.session().attemptAssisted();
+        client.onLevelComplete(this);
+        if (assisted) {
+            // Isolation: an assisted attempt must never reach GD's official
+            // completion path (stats, progress saving, level unlock).
+            return;
+        }
         PlayLayer::levelComplete();
     }
 
