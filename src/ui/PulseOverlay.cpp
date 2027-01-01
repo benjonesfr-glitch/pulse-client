@@ -509,7 +509,7 @@ void PulseOverlay::resetLayoutToDefault() {
 }
 
 float PulseOverlay::pulsePanelHeight() const {
-    return 2.f * m_metrics.padYpx() + 126.f * m_metrics.uiScale;
+    return 2.f * m_metrics.padYpx() + 138.f * m_metrics.uiScale;
 }
 
 // ---------------------------------------------------------------------------
@@ -1189,7 +1189,7 @@ void PulseOverlay::rebuildBase() {
     const float top = m_barBottom + gap;
 
     if (m_openMenu == "pulse") {
-        const float pw = 230.f * m_uiScale;
+        const float pw = 280.f * m_uiScale;
         m_menuX = margin;
         m_menuY = top;
         m_menuW = std::min(pw, std::max(60.f, screenW - 2.f * margin));
@@ -1270,7 +1270,7 @@ float PulseOverlay::buildMenuBar(float x, float y, float w) {
         const auto& pos = positions[i];
         const bool isOpen = m_openMenu == chip.key;
         const design::Color fill = isOpen ? m_pal.header : design::withAlpha(m_pal.track, 0.82f);
-        const design::Color textColor = isOpen ? m_pal.white : m_pal.text;
+        const design::Color textColor = isOpen ? design::rgb(0x15, 0x11, 0x1D) : m_pal.text;
         drawRoundRectPx(m_baseDraw, pos.x, pos.y, pos.w, chipH, 2.5f * u, fill);
         const float labelW = textWidthPx(chip.label, true, fontPx);
         const float contentW = labelW + (chip.activeDot ? 6.f * u : 0.f);
@@ -1431,7 +1431,7 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     const float iw = w - 2.f * padX;
 
     // Search field
-    const float searchH = 22.f * u;
+    const float searchH = 24.f * u;
     const design::Color searchBg = design::rgb(0x18, 0x18, 0x1B);
     drawRoundRectPx(m_baseDraw, ix, cy, iw, searchH, 2.5f * u, searchBg, 1.f * u,
                     m_searchFocused ? &m_pal.accent : &m_pal.border);
@@ -1439,18 +1439,18 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     bool placeholder = shown.empty();
     if (placeholder) shown = "Search modules...";
     if (m_searchFocused) shown += "|";
-    addLabel(m_baseLabels, fitText(shown, false, 11.5f * u, iw - 12.f * u), false, 11.5f * u,
+    addLabel(m_baseLabels, fitText(shown, false, 12.5f * u, iw - 12.f * u), false, 12.5f * u,
              placeholder && !m_searchFocused ? m_pal.textDim : m_pal.text, ix + 6.f * u, cy + searchH * 0.5f);
     addBaseHit(BaseKind::PulseSearch, "", ix, cy, iw, searchH);
     cy += searchH + 4.f * u;
 
     // Favorites / Active filter pills
     const float halfW = (iw - 3.f * u) * 0.5f;
-    const float togH = 18.f * u;
+    const float togH = 20.f * u;
     auto pill = [&](float bx, const char* label, bool on, BaseKind kind) {
         drawRoundRectPx(m_baseDraw, bx, cy, halfW, togH, 2.5f * u, on ? m_pal.header : m_pal.track, 0.f, nullptr);
-        const float tw = textWidthPx(label, true, 10.5f * u);
-        addLabel(m_baseLabels, label, true, 10.5f * u, on ? m_pal.white : m_pal.textDim,
+        const float tw = textWidthPx(label, true, 11.5f * u);
+        addLabel(m_baseLabels, label, true, 11.5f * u, on ? design::rgb(0x15, 0x11, 0x1D) : m_pal.text,
                  bx + std::max(2.f, (halfW - tw) * 0.5f), cy + togH * 0.5f);
         addBaseHit(kind, "", bx, cy, halfW, togH);
     };
@@ -1461,9 +1461,9 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     // Profiles / Theme buttons
     auto button2 = [&](float bx, const char* label, BaseKind kind, const std::string& id) {
         drawRoundRectPx(m_baseDraw, bx, cy, halfW, togH, 2.5f * u, m_pal.track, 1.f * u, &m_pal.border);
-        const std::string fitted = fitText(label, true, 10.5f * u, halfW - 8.f * u);
-        const float fw = textWidthPx(fitted, true, 10.5f * u);
-        addLabel(m_baseLabels, fitted, true, 10.5f * u, m_pal.text, bx + std::max(2.f, (halfW - fw) * 0.5f),
+        const std::string fitted = fitText(label, true, 11.5f * u, halfW - 8.f * u);
+        const float fw = textWidthPx(fitted, true, 11.5f * u);
+        addLabel(m_baseLabels, fitted, true, 11.5f * u, m_pal.text, bx + std::max(2.f, (halfW - fw) * 0.5f),
                  cy + togH * 0.5f);
         addBaseHit(kind, id, bx, cy, halfW, togH);
     };
@@ -1472,14 +1472,14 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     cy += togH + 3.f * u;
 
     // Interface scale slider
-    const float scaleH = 16.f * u;
-    addLabel(m_baseLabels, "Scale", false, 11.f * u, m_pal.textDim, ix, cy + scaleH * 0.5f);
-    const float trackX = ix + 38.f * u;
-    const float valW = 36.f * u;
-    const float trackW = std::max(10.f * u, iw - 38.f * u - valW);
-    const float trackY = cy + scaleH * 0.5f - 2.5f * u;
+    const float scaleH = 18.f * u;
+    addLabel(m_baseLabels, "Scale", false, 11.5f * u, m_pal.textDim, ix, cy + scaleH * 0.5f);
+    const float trackX = ix + 42.f * u;
+    const float valW = 38.f * u;
+    const float trackW = std::max(10.f * u, iw - 42.f * u - valW);
+    const float trackY = cy + scaleH * 0.5f - 3.f * u;
     const float frac = (std::clamp(m_uiScale, 0.6f, 2.5f) - 0.6f) / (2.5f - 0.6f);
-    drawSlider(m_baseDraw, trackX, trackY, trackW, 5.f * u, frac);
+    drawSlider(m_baseDraw, trackX, trackY, trackW, 6.f * u, frac);
     char buffer[16];
     std::snprintf(buffer, sizeof(buffer), "%d%%", static_cast<int>(std::lround(m_uiScale * 100.f)));
     addLabel(m_baseLabels, buffer, false, 11.f * u, m_pal.text, ix + iw, cy + scaleH * 0.5f, 1.f);
@@ -1489,8 +1489,8 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     // Settings button
     drawRoundRectPx(m_baseDraw, ix, cy, iw, togH, 2.5f * u, m_pal.track, 1.f * u, &m_pal.border);
     {
-        const float tw = textWidthPx("Settings", true, 10.5f * u);
-        addLabel(m_baseLabels, "Settings", true, 10.5f * u, m_pal.text, ix + std::max(2.f, (iw - tw) * 0.5f),
+        const float tw = textWidthPx("Settings", true, 11.5f * u);
+        addLabel(m_baseLabels, "Settings", true, 11.5f * u, m_pal.text, ix + std::max(2.f, (iw - tw) * 0.5f),
                  cy + togH * 0.5f);
         addBaseHit(BaseKind::PulseSettings, "", ix, cy, iw, togH);
     }
@@ -1499,8 +1499,8 @@ float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     // Reset Layout button
     drawRoundRectPx(m_baseDraw, ix, cy, iw, togH, 2.5f * u, m_pal.track, 1.f * u, &m_pal.border);
     {
-        const float tw = textWidthPx("Reset Layout", true, 10.5f * u);
-        addLabel(m_baseLabels, "Reset Layout", true, 10.5f * u, m_pal.textDim, ix + std::max(2.f, (iw - tw) * 0.5f),
+        const float tw = textWidthPx("Reset Layout", true, 11.5f * u);
+        addLabel(m_baseLabels, "Reset Layout", true, 11.5f * u, m_pal.textDim, ix + std::max(2.f, (iw - tw) * 0.5f),
                  cy + togH * 0.5f);
         addBaseHit(BaseKind::PulseReset, "", ix, cy, iw, togH);
     }
@@ -1550,22 +1550,24 @@ void PulseOverlay::redrawHover() {
     m_hoverDraw->clear();
     if (m_hoverBase < 0 || m_hoverBase >= static_cast<int>(m_baseHits.size())) return;
     const BaseHit& hit = m_baseHits[static_cast<std::size_t>(m_hoverBase)];
-    const float u = m_uiScale;
+    auto outline = [&](float x, float y, float w, float h, const design::Color& c) {
+        const float t = 1.4f * m_uiScale;
+        drawLinePx(m_hoverDraw, x + t, y + t, x + w - t, y + t, t, c);
+        drawLinePx(m_hoverDraw, x + w - t, y + t, x + w - t, y + h - t, t, c);
+        drawLinePx(m_hoverDraw, x + w - t, y + h - t, x + t, y + h - t, t, c);
+        drawLinePx(m_hoverDraw, x + t, y + h - t, x + t, y + t, t, c);
+    };
     switch (hit.kind) {
         case BaseKind::ModuleRow:
         case BaseKind::ModuleArrow:
-            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.f * u, m_pal.rowHover);
-            break;
         case BaseKind::PanelHeader:
-            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.5f * u, m_pal.headerHover);
-            break;
         case BaseKind::PulseFav:
         case BaseKind::PulseActive:
         case BaseKind::PulseProfiles:
         case BaseKind::PulseTheme:
         case BaseKind::PulseSettings:
         case BaseKind::PulseReset:
-            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.5f * u, m_pal.rowHover);
+            outline(hit.x + 0.5f, hit.y + 0.5f, hit.w - 1.f, hit.h - 1.f, m_pal.accent);
             break;
         default:
             break;
