@@ -6,7 +6,7 @@ observed compiler exit code in CI or locally.
 
 | Phase | Version | Theme | Status |
 |---|---|---|---|
-| 1 | v0.1.0 | Foundation, core engines, runtime skeleton, first `.geode` | `[~]` core `[T]`; Geode build pending CI |
+| 1 | v0.1.0 | Foundation, core engines, runtime skeleton, first `.geode` | `[~]` core `[T]`, CI `[C]`, artifact `[B]`-free, load `[V]`, interactive pass pending |
 | 2 | v0.2.0 | Verified runtime, practice isolation, replay record/playback in-game | `[ ]` |
 | 3 | v0.3.0 | Macro Studio UI and Frame Correction UI | `[ ]` |
 | 4 | v0.4.0 | Advanced practice: start positions, checkpoints, section loop, speed control | `[ ]` |
@@ -35,6 +35,7 @@ observed compiler exit code in CI or locally.
 - [x] Geode runtime layer authored (`PulseClient`, `PulseOverlay`, `GameHooks`, `ModuleCatalog`)
 - [x] Resources authored (logo, themes, default click pack)
 - [x] GitHub Actions workflows authored (`build.yml`, `test.yml`)
-- [ ] Workflows pushed to GitHub (blocked on OAuth `workflow` scope)
-- [ ] First green Geode CI build and downloaded `.geode` artifact
-- [ ] First in-game load verified in GD 2.2091 + Geode 6.2.0
+- [x] Workflows pushed to GitHub and Linux core tests green (run 53065500381)
+- [x] First green Geode CI build and downloaded `.geode` artifact (run 53067049456)
+- [x] First in-game load verified in GD 2.2091 + Geode 6.2.0 (hooks enabled, initialized, no errors)
+- [ ] Interactive in-game verification (HUD/panel/toggles/playback/No-Clip)

@@ -3,18 +3,18 @@
 Nothing is hidden here. Items are ordered by severity. `[ ]` open, `[~]`
 mitigated, `[x]` fixed/closed with evidence.
 
-## Blocking (for Milestone 1 delivery)
+## Resolved (Milestone 1)
 
-- [ ] **CI workflows not yet on GitHub.** The `gh` OAuth token carries `repo`
-  scope only; pushing `.github/workflows/*.yml` requires `workflow` scope.
-  Workflow files are staged at `..\pulse-github-workflows` pending a refreshed
-  token. No cloud build or `.geode` artifact exists yet.
-- [ ] **Runtime layer never compiled against Geode.** `src/app`, `src/hooks`,
-  `src/ui`, `src/modules`, `src/main.cpp` are written against generated
-  2.2091 bindings and SDK 6.1/6.2 headers but no compiler has accepted them
-  yet. Expect API mismatches on the first CI run.
-- [ ] **In-game verification not performed.** Nothing in the runtime has
-  loaded inside Geometry Dash.
+- [x] **CI workflows on GitHub.** Token refreshed with `workflow` scope; both
+  workflows pushed and running (run 53065500381 Linux tests green).
+- [x] **Runtime layer compiles against Geode 6.2.0 / GD 2.2091 bindings.**
+  Four CI iterations fixed namespace, signature, field-name and link issues
+  (see `TESTING.md`); run 53067049456 green.
+- [x] **Mod loads in Geometry Dash.** `.geode` installed locally; all ten
+  hooks enabled; `PULSE Client 0.1.0 initialized`; no errors in Geode log.
+- [ ] **Interactive behavior not yet verified.** HUD/panel/toggles/settings,
+  No-Clip, and replay playback effects are compiled and loaded but have not
+  been confirmed visually or through gameplay. Do this first in Milestone 2.
 
 ## Non-blocking / known design limits
 

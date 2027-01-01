@@ -4,46 +4,48 @@ State as of 2026-12-31 after Milestone 1 groundwork.
 
 ## Current repository state
 
-- `main` on `https://github.com/benjonesfr-glitch/pulse-client` is at
-  `1c97d7f` ("v0.1.0 core engines, runtime layer, resources").
-- The working tree has uncommitted additions: `AGENTS.md`, `CHANGELOG.md`,
-  `PROJECT_STATUS.md`, `src/hooks/GameHooks.cpp` edits (assisted completion
-  isolation). `ROADMAP.md`, `BUGS.md`, `FEATURES.md`, `TESTING.md`,
-  `HANDOFF.md` are being added in this pass.
-- Workflows are staged outside the repo at
-  `C:\Users\seth\Downloads\pulse-github-workflows\workflows\{build,test}.yml`
-  because the `gh` token lacks `workflow` scope.
+- `main` on `https://github.com/benjonesfr-glitch/pulse-client` includes
+  green CI commit `14418c3` ("fix: avoid non-exported
+  CCTextInputNode::closeActiveInput on 2.2091") plus this docs update.
+- `gh` token now has `workflow` scope; workflows live in `.github/workflows/`.
+- Latest green runs: Build Geode Mod `53067049456`; Core Tests green on every
+  push since `53065500381`.
 
 ## What is done
 
 - Full dependency-free `pulse_core`: core, replay/Macro/Correction, physics,
-  analytics, editor, plugins. 97/97 unit tests pass locally.
-- Runtime layer authored: `src/app/PulseClient`, `src/ui/PulseOverlay`,
-  `src/modules/ModuleCatalog`, `src/hooks/GameHooks.cpp`, `src/main.cpp`.
-- `mod.json` targets GD 2.2091, Geode 6.2.0; resources (logo, themes, click
-  pack manifest) generated.
+  analytics, editor, plugins. 97/97 unit tests pass locally and on Linux CI.
+- Runtime layer compiles and loads in GD 2.2091 + Geode 6.2.0: all ten hooks
+  enabled, 15 modules registered, save dir scaffold created, no log errors.
+- `.geode` artifact downloaded and inspected: `mod.json`, `pulse.client.dll`,
+  `resources/pulse.client/*`, `changelog.md`.
 - Five worker tasks in `review`: Replay `94aa507e`, Plugins `d6ed79a4`,
   Physics `7b49c843`, Analytics `4b99ea52`, Editor `a6d236b1`.
 
 ## Immediate next steps
 
-1. Refresh GitHub auth with `workflow` scope:
-   `gh auth refresh -h github.com -s workflow` (browser approval required by
-   the account owner). A background attempt was started; check
-   `C:\Users\seth\AppData\Local\Temp\opencode\gh-refresh.out` for the
-   device code/URL.
-2. Copy workflows back:
-   `mkdir .github\workflows; copy ..\pulse-github-workflows\workflows\*.yml .github\workflows\`
-   then commit + push everything.
-3. Watch CI: `gh run watch` / `gh run view --log-failed`. Expect first Geode
-   compile errors in `src/app`, `src/hooks`, `src/ui`, `src/modules`; iterate
-   until `build.yml` is green.
-4. Download artifact (`gh run download`), inspect `.geode` (zip) contents:
-   `mod.json`, DLL, `resources/`.
-5. Install into local GD 2.2091 + Geode 6.2.0 and run the checklist in
-   `TESTING.md`; fix runtime crashes from `geode/logs`.
-6. Proceed to Milestone 2 (verified runtime + practice isolation) then
-   Milestone 3 (Macro Studio / Frame Correction UI).
+1. Interactive runtime pass in GD: main menu → does overlay appear? TAB →
+   does panel build without crashing? Toggle modules, open settings, check
+   pause menu PULSE button, run a level with No-Clip, record/playback replay.
+   `geode.log` is the only diagnostics channel right now; add a debug log line
+   in `PulseOverlay` if panel behavior is unclear.
+2. Fix anything that pass exposes; log evidence in `TESTING.md`.
+3. Milestone 2: practice isolation hardening + verified runtime behavior.
+4. Milestone 3: Macro Studio / Frame Correction UI.
+
+## Gotchas learned from CI
+
+- GD classes `CCTextInputNode`, `CCMenuItemSpriteExtra`, `TextInputDelegate`
+  are in the **global** namespace, not `cocos2d`.
+- `CCTextInputNode::closeActiveInput` is declared in bindings but not
+  exported by `GeodeBindings.lib` (2.2091). Use virtual
+  `onClickTrackNode(false)` + `setDelegate(nullptr)` instead.
+- `CCDrawNode::drawCircle(pos, radius, fill, borderWidth, borderColor, segs)`
+  — fill color comes before border width.
+- Geode's `setup_geode_mod` requires plain `target_link_libraries(PULSE pulse_core)`.
+- `ActiveAttempt` uses `highest`, not `highestClassification`.
+- Local GD launch needs Steam running; the earlier log `20.12.56` shows an
+  instant exit with Steam closed.
 
 ## Known integration risks
 

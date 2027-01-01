@@ -81,6 +81,15 @@ Keep a Changelog; versions follow the project roadmap (v0.1.0 â†’ v2.0.0).
   `BUGS.md`, `FEATURES.md`, `TESTING.md`, `HANDOFF.md`,
   `docs/developer/*`, `docs/plugins/README.md`.
 
+### Verified after implementation (2027-01-01)
+
+- GitHub Actions Core Tests green on Linux (run 53065500381).
+- GitHub Actions Build Geode Mod green (run 53067049456); artifact
+  `pulse.client.geode` (309,864 bytes) downloaded and contents inspected.
+- Installed in local GD 2.2091 + Geode 6.2.0: mod loads, ten `$modify` hooks
+  enabled, `PULSE Client 0.1.0 initialized (15 modules)` logged, no errors.
+- Interactive runtime behavior still pending verification.
+
 ### Known limitations at 0.1.0
 
 See `BUGS.md`.
