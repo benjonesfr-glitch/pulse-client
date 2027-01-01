@@ -21,9 +21,11 @@ using cocos2d::CCNode;
 using cocos2d::CCPoint;
 using cocos2d::CCSize;
 using cocos2d::ccColor3B;
+using cocos2d::ccColor4B;
 
 constexpr ccColor3B kSoft{224, 230, 244};
 constexpr ccColor3B kDim{148, 156, 178};
+constexpr ccColor3B kFaint{96, 104, 128};
 constexpr ccColor3B kGold{255, 220, 110};
 constexpr ccColor3B kGreen{120, 236, 150};
 constexpr ccColor3B kOff{232, 122, 130};
@@ -32,6 +34,10 @@ ccColor3B accentOf(const PulseClient& client) {
     int r = 98, g = 138, b = 255;
     client.accentColor(r, g, b);
     return ccColor3B{static_cast<GLubyte>(r), static_cast<GLubyte>(g), static_cast<GLubyte>(b)};
+}
+
+ccColor4B rgba(ccColor3B color, GLubyte alpha) {
+    return ccColor4B{color.r, color.g, color.b, alpha};
 }
 
 ccColor3B classColor(Classification c) {
@@ -171,30 +177,42 @@ bool PulseOverlay::init() {
     m_toastLabel->setVisible(false);
     addChild(m_toastLabel, 6);
 
-    // Panel
+    // Panel root (dropdown anchored under the top dock)
     m_panelRoot = CCNode::create();
     m_panelRoot->setAnchorPoint({0.f, 0.f});
     addChild(m_panelRoot, 20);
 
-    m_dim = CCLayerColor::create({2, 4, 10, 168}, 10.f, 10.f);
-    m_dim->setAnchorPoint({0.f, 0.f});
-    m_dim->ignoreAnchorPointForPosition(true);
+    m_dim = CCLayerColor::create({2, 4, 10, 0}, 10.f, 10.f);
+    m_dim->setVisible(false);
     m_panelRoot->addChild(m_dim, 0);
 
-    m_panelBg = CCLayerColor::create({18, 22, 38, 246}, 10.f, 10.f);
+    m_panelBorder = CCLayerColor::create({98, 138, 255, 96}, 10.f, 10.f);
+    m_panelBorder->setAnchorPoint({0.f, 0.f});
+    m_panelBorder->setPosition({-1.f, -1.f});
+    m_panelRoot->addChild(m_panelBorder, 1);
+
+    m_panelBg = CCLayerColor::create({15, 19, 34, 248}, 10.f, 10.f);
     m_panelBg->setAnchorPoint({0.f, 0.f});
-    m_panelBg->ignoreAnchorPointForPosition(true);
-    m_panelRoot->addChild(m_panelBg, 1);
+    m_panelRoot->addChild(m_panelBg, 2);
+
+    m_panelLine = CCLayerColor::create({98, 138, 255, 255}, 10.f, 1.5f);
+    m_panelLine->setAnchorPoint({0.f, 0.f});
+    m_panelRoot->addChild(m_panelLine, 3);
 
     m_chrome = CCNode::create();
     m_chrome->setAnchorPoint({0.f, 0.f});
-    m_panelRoot->addChild(m_chrome, 2);
+    m_panelRoot->addChild(m_chrome, 4);
 
     m_content = CCNode::create();
     m_content->setAnchorPoint({0.f, 0.f});
-    m_panelRoot->addChild(m_content, 3);
+    m_panelRoot->addChild(m_content, 5);
 
     m_panelRoot->setVisible(false);
+
+    // Persistent top dock (MegaHack-style launcher + category tabs)
+    m_barRoot = CCNode::create();
+    m_barRoot->setAnchorPoint({0.f, 0.f});
+    addChild(m_barRoot, 25);
 
     scheduleUpdate();
     return true;
@@ -202,6 +220,7 @@ bool PulseOverlay::init() {
 
 void PulseOverlay::onAttachedToScene() {
     scheduleUpdate();
+    m_barDirty = true;
     if (m_panelOpen) {
         m_chromeDirty = true;
         m_contentDirty = true;
@@ -214,7 +233,7 @@ void PulseOverlay::registerWithTouchDispatcher() {
 
 bool PulseOverlay::ccTouchBegan(cocos2d::CCTouch*, cocos2d::CCEvent*) {
     // Returning false lets gameplay/cocos menus behind receive the touch; the
-    // panel's own menu items are registered at a higher priority than this layer.
+    // dock and panel menu items are registered at a higher priority than this layer.
     return false;
 }
 
@@ -246,59 +265,94 @@ CCMenuItemSpriteExtra* PulseOverlay::makeTextButton(CCMenu* menu, const std::str
     return item;
 }
 
-CCMenuItemSpriteExtra* PulseOverlay::makeSmallButton(CCMenu* menu, const std::string& text,
-                                                     cocos2d::SEL_MenuHandler handler, int tag,
-                                                     CCPoint position, float scale, ccColor3B color) {
-    return makeTextButton(menu, text, handler, tag, position, scale, color);
+CCMenuItemSpriteExtra* PulseOverlay::makePillButton(CCMenu* menu, const std::string& text,
+                                                    cocos2d::SEL_MenuHandler handler, int tag,
+                                                    CCPoint position, CCSize size,
+                                                    ccColor4B background, ccColor3B color, float scale) {
+    auto* node = CCNode::create();
+    node->setContentSize(size);
+
+    auto* bg = CCLayerColor::create(background, size.width, size.height);
+    bg->setAnchorPoint({0.f, 0.f});
+    bg->setPosition({0.f, 0.f});
+    bg->ignoreAnchorPointForPosition(true);
+    node->addChild(bg, 0);
+
+    auto* label = CCLabelBMFont::create(text.c_str(), "chatFont.fnt");
+    label->setScale(scale);
+    label->setColor(color);
+    label->setPosition({size.width * 0.5f, size.height * 0.5f});
+    node->addChild(label, 1);
+
+    auto* item = CCMenuItemSpriteExtra::create(node, this, handler);
+    item->setTag(tag);
+    item->setPosition(position);
+    menu->addChild(item);
+    return item;
 }
 
 // ---------------------------------------------------------------------------
-// Layout and panel state
+// Categories + layout + panel state
 // ---------------------------------------------------------------------------
 
-void PulseOverlay::setPanelVisible(bool open) {
-    if (m_panelOpen == open && m_panelRoot) {
-        if (m_panelRoot->isVisible() == open) return;
+void PulseOverlay::rebuildCategories() {
+    m_categories.clear();
+    m_categories.push_back(-1);
+    if (!m_client) return;
+    std::vector<int> seen;
+    for (const auto& id : m_client->modules().order()) {
+        const auto* state = m_client->modules().find(id);
+        if (!state) continue;
+        const int cat = static_cast<int>(state->def.category);
+        if (std::find(m_categories.begin(), m_categories.end(), cat) == m_categories.end()) {
+            m_categories.push_back(cat);
+        }
     }
+    std::sort(m_categories.begin() + 1, m_categories.end());
+    m_categoryIndex = std::clamp(m_categoryIndex, 0, std::max(0, static_cast<int>(m_categories.size()) - 1));
+}
+
+void PulseOverlay::setPanelVisible(bool open) {
     m_panelOpen = open;
     if (!m_panelRoot) return;
     m_panelRoot->setVisible(open);
 
+    const CCSize win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+    m_winWidth = win.width;
+    m_winHeight = win.height;
+
     if (open && m_client) {
-        auto win = cocos2d::CCDirector::sharedDirector()->getWinSize();
-        m_winWidth = win.width;
-        m_winHeight = win.height;
-        m_panelWidth = std::clamp(win.width - 16.f, 360.f, 620.f);
-        m_panelHeight = std::clamp(win.height - 16.f, 250.f, 340.f);
-        m_panelWidth = std::min(m_panelWidth, win.width - 4.f);
-        m_panelHeight = std::min(m_panelHeight, win.height - 4.f);
-        m_panelOrigin = CCPoint{(win.width - m_panelWidth) * 0.5f, (win.height - m_panelHeight) * 0.5f};
+        rebuildCategories();
+
+        // Dock geometry shared with buildBar().
+        m_barHeight = 26.f;
+        m_barWidth = std::min(win.width - 12.f, 660.f);
+        m_barOrigin = CCPoint{(win.width - m_barWidth) * 0.5f, win.height - m_barHeight - 6.f};
+
+        m_panelWidth = std::clamp(win.width - 80.f, 420.f, 660.f);
+        m_panelHeight = std::clamp(win.height * 0.56f, 300.f, 400.f);
+        m_panelWidth = std::min(m_panelWidth, win.width - 8.f);
+        m_panelHeight = std::min(m_panelHeight, win.height - m_barHeight - 16.f);
+        float panelY = m_barOrigin.y - m_panelHeight - 2.f;
+        if (panelY < 4.f) panelY = 4.f;
+        m_panelOrigin = CCPoint{(win.width - m_panelWidth) * 0.5f, panelY};
 
         m_panelRoot->setPosition(m_panelOrigin);
-        m_dim->setContentSize({win.width, win.height});
-        m_dim->setPosition({-m_panelOrigin.x, -m_panelOrigin.y});
         m_panelBg->setContentSize({m_panelWidth, m_panelHeight});
         m_panelBg->setPosition({0.f, 0.f});
+        m_panelBorder->setContentSize({m_panelWidth + 2.f, m_panelHeight + 2.f});
+        m_panelBorder->setPosition({-1.f, -1.f});
+        m_panelLine->setContentSize({m_panelWidth, 1.5f});
+        m_panelLine->setPosition({0.f, m_panelHeight - 1.5f});
+
+        const ccColor3B accent = accentOf(*m_client);
+        m_panelBorder->setColor(accent);
+        m_panelLine->setColor(accent);
 
         m_view = View::Modules;
         m_page = 0;
         m_searchQuery.clear();
         m_settingsModule.clear();
-
-        // Categories that actually own at least one registered module.
-        m_categories.clear();
-        m_categories.push_back(-1);
-        std::vector<int> seen;
-        for (const auto& id : m_client->modules().order()) {
-            const auto* state = m_client->modules().find(id);
-            if (!state) continue;
-            const int cat = static_cast<int>(state->def.category);
-            if (std::find(m_categories.begin(), m_categories.end(), cat) == m_categories.end()) {
-                m_categories.push_back(cat);
-            }
-        }
-        std::sort(m_categories.begin() + 1, m_categories.end());
-        (void)seen;
         m_categoryIndex = 0;
     } else if (!open) {
         if (m_searchInput) {
@@ -309,8 +363,12 @@ void PulseOverlay::setPanelVisible(bool open) {
             m_searchInput->setDelegate(nullptr);
             m_searchInput = nullptr;
         }
+        m_barWidth = 92.f;
+        m_barHeight = 26.f;
+        m_barOrigin = CCPoint{(win.width - m_barWidth) * 0.5f, win.height - m_barHeight - 6.f};
     }
 
+    m_barDirty = true;
     m_chromeDirty = true;
     m_contentDirty = true;
     m_hudTimer = 1.0;
@@ -322,12 +380,15 @@ void PulseOverlay::applyTheme() {
     m_themeR = accent.r;
     m_themeG = accent.g;
     m_themeB = accent.b;
-    if (m_statusLabel) m_statusLabel->setColor(accent);
+    if (m_panelBorder) m_panelBorder->setColor(accent);
+    if (m_panelLine) m_panelLine->setColor(accent);
+    m_barDirty = true;
     m_chromeDirty = true;
     m_contentDirty = true;
 }
 
 void PulseOverlay::markDirty() {
+    m_barDirty = true;
     m_chromeDirty = true;
     m_contentDirty = true;
     m_hudTimer = 1.0;
@@ -343,10 +404,11 @@ void PulseOverlay::update(float dt) {
             m_winWidth = win.width;
             m_winHeight = win.height;
             if (m_panelOpen && m_panelRoot) {
-                // setPanelVisible(true) early-returns while the panel is already
-                // visible, so cycle visibility to recompute layout for the new size.
+                // setPanelVisible(true) has no early return; recompute layout.
                 m_panelRoot->setVisible(false);
                 setPanelVisible(true);
+            } else {
+                m_barDirty = true;
             }
         }
     }
@@ -374,6 +436,9 @@ void PulseOverlay::update(float dt) {
     }
     m_client->tickToast(dt);
 
+    // Rebuilds happen here, never inside a menu callback: removing the sender
+    // from its parent mid-activation would free it under CCMenu.
+    if (m_barDirty) buildBar();
     if (m_panelOpen) {
         if (m_contentDirty) rebuildContent();
         if (m_chromeDirty) buildChrome();
@@ -381,7 +446,75 @@ void PulseOverlay::update(float dt) {
 }
 
 // ---------------------------------------------------------------------------
-// Chrome (header, category selector, search, footer)
+// Top dock (MegaHack-style launcher + category tabs)
+// ---------------------------------------------------------------------------
+
+void PulseOverlay::buildBar() {
+    if (!m_barRoot || !m_client) return;
+    m_barDirty = false;
+
+    const CCSize win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+    m_winWidth = win.width;
+    m_winHeight = win.height;
+
+    m_barHeight = 26.f;
+    m_barWidth = m_panelOpen ? std::min(win.width - 12.f, 660.f) : 92.f;
+    m_barOrigin = CCPoint{(win.width - m_barWidth) * 0.5f, win.height - m_barHeight - 6.f};
+    m_barRoot->setPosition(m_barOrigin);
+    m_barRoot->removeAllChildren();
+
+    const ccColor3B accent = accentOf(*m_client);
+    const ccColor3B soft = kSoft;
+    const ccColor3B dim = kDim;
+
+    auto* bg = CCLayerColor::create({11, 14, 27, 242}, m_barWidth, m_barHeight);
+    bg->setAnchorPoint({0.f, 0.f});
+    bg->setPosition({0.f, 0.f});
+    bg->ignoreAnchorPointForPosition(true);
+    m_barRoot->addChild(bg, 0);
+
+    auto* accentLine = CCLayerColor::create({accent.r, accent.g, accent.b, 235}, m_barWidth, 1.5f);
+    accentLine->setAnchorPoint({0.f, 0.f});
+    accentLine->setPosition({0.f, 0.f});
+    accentLine->ignoreAnchorPointForPosition(true);
+    m_barRoot->addChild(accentLine, 1);
+
+    auto* menu = CCMenu::create();
+    menu->setPosition({0.f, 0.f});
+    m_barRoot->addChild(menu, 2);
+
+    const float midY = m_barHeight * 0.5f;
+    const std::string brandText = m_panelOpen ? "PULSE  ^" : "PULSE  v";
+    if (!m_panelOpen) {
+        makePillButton(menu, brandText, menu_selector(PulseOverlay::onBarBrand), 0,
+                       {m_barWidth * 0.5f, midY}, {m_barWidth - 4.f, 20.f},
+                       ccColor4B{accent.r, accent.g, accent.b, 42}, kGold, 0.4f);
+    } else {
+        makePillButton(menu, brandText, menu_selector(PulseOverlay::onBarBrand), 0,
+                       {48.f, midY}, {88.f, 19.f},
+                       ccColor4B{accent.r, accent.g, accent.b, 58}, kGold, 0.4f);
+
+        float x = 100.f;
+        for (int i = 0; i < static_cast<int>(m_categories.size()); ++i) {
+            const int cat = m_categories[static_cast<std::size_t>(i)];
+            const std::string label = cat < 0 ? std::string("All") : std::string(categoryName(static_cast<Category>(cat)));
+            auto* probe = makeLabel(label.c_str(), "chatFont.fnt", 0.34f);
+            const float pillW = probe->getContentSize().width * 0.34f + 16.f;
+            if (x + pillW > m_barWidth - 4.f) break;
+
+            const bool active = (i == m_categoryIndex);
+            makePillButton(menu, label, menu_selector(PulseOverlay::onCategoryTab), i,
+                           {x + pillW * 0.5f, midY}, {pillW, 18.f},
+                           active ? ccColor4B{accent.r, accent.g, accent.b, 74} : ccColor4B{0, 0, 0, 0},
+                           active ? accent : dim, 0.34f);
+            x += pillW + 3.f;
+        }
+    }
+    (void)soft;
+}
+
+// ---------------------------------------------------------------------------
+// Chrome (header, search, footer)
 // ---------------------------------------------------------------------------
 
 void PulseOverlay::buildChrome() {
@@ -394,9 +527,8 @@ void PulseOverlay::buildChrome() {
         m_searchInput = nullptr;
     }
     m_chrome->removeAllChildren();
-    m_categoryLabel = nullptr;
     m_pageLabel = nullptr;
-    m_statusLabel = nullptr;
+    m_subLabel = nullptr;
 
     const ccColor3B accent = accentOf(*m_client);
     const ccColor3B soft = kSoft;
@@ -404,91 +536,118 @@ void PulseOverlay::buildChrome() {
 
     auto* menu = CCMenu::create();
     menu->setPosition({0.f, 0.f});
-    m_chrome->addChild(menu, 0);
+    m_chrome->addChild(menu, 2);
 
-    auto* title = makeLabel("PULSE", "goldFont.fnt", 0.62f);
+    // Header title + context line -------------------------------------------
+    const float headerY = m_panelHeight - 20.f;
+    std::string headerTitle;
+    std::string headerSub;
+    if (m_view == View::Modules) {
+        const int cat = m_categories.empty() ? -1 : m_categories[static_cast<std::size_t>(std::clamp(m_categoryIndex, 0, static_cast<int>(m_categories.size()) - 1))];
+        headerTitle = cat < 0 ? std::string("All Modules") : std::string(categoryName(static_cast<Category>(cat)));
+    } else if (m_view == View::Settings) {
+        headerTitle = "Module Settings";
+        if (auto* s = m_client->modules().find(m_settingsModule)) headerSub = s->def.name;
+    } else {
+        headerTitle = "Session Statistics";
+        headerSub = "Live data for this session";
+    }
+
+    auto* title = makeLabel(headerTitle.c_str(), "goldFont.fnt", 0.44f);
     title->setAnchorPoint({0.f, 0.5f});
-    title->setPosition({12.f, m_panelHeight - 16.f});
+    title->setColor(accent);
+    title->setPosition({16.f, headerY});
     m_chrome->addChild(title, 1);
-
-    auto* ver = makeLabel("v0.1.0", "chatFont.fnt", 0.32f);
-    ver->setColor(dim);
-    ver->setAnchorPoint({0.f, 0.5f});
-    ver->setPosition({12.f + title->getContentSize().width * 0.62f + 6.f, m_panelHeight - 18.f});
-    m_chrome->addChild(ver, 1);
-
-    m_statusLabel = makeLabel(truncate(m_client->lastStatus(), 44).c_str(), "chatFont.fnt", 0.34f);
-    m_statusLabel->setAnchorPoint({1.f, 0.5f});
-    m_statusLabel->setColor(accent);
-    m_statusLabel->setPosition({m_panelWidth - 12.f, m_panelHeight - 16.f});
-    m_chrome->addChild(m_statusLabel, 1);
-
-    const float rowTwoY = m_panelHeight - 38.f;
+    const float titleW = title->getContentSize().width * 0.44f;
 
     if (m_view == View::Modules) {
-        makeTextButton(menu, "<", menu_selector(PulseOverlay::onCategoryPrev), 0, {14.f, rowTwoY}, 0.46f, soft);
+        headerSub = std::to_string(m_filtered.size()) + (m_filtered.size() == 1 ? " module" : " modules");
+    }
+    if (!headerSub.empty()) {
+        m_subLabel = makeLabel(truncate(headerSub, 34).c_str(), "chatFont.fnt", 0.3f);
+        m_subLabel->setAnchorPoint({0.f, 0.5f});
+        m_subLabel->setColor(dim);
+        m_subLabel->setPosition({24.f + titleW, headerY - 1.f});
+        m_chrome->addChild(m_subLabel, 1);
+    }
 
-        const int cat = m_categories.empty() ? -1 : m_categories[m_categoryIndex];
-        std::string catText = "Category: ";
-        catText += (cat < 0) ? "All" : std::string(categoryName(static_cast<Category>(cat)));
-        if (m_categoryIndex < 0 || m_categoryIndex >= static_cast<int>(m_categories.size())) m_categoryIndex = 0;
-        m_categoryLabel = makeLabel(catText.c_str(), "chatFont.fnt", 0.4f);
-        m_categoryLabel->setAnchorPoint({0.f, 0.5f});
-        m_categoryLabel->setColor(soft);
-        const float catWidth = m_categoryLabel->getContentSize().width * 0.4f;
-        m_categoryLabel->setPosition({32.f, rowTwoY});
-        m_chrome->addChild(m_categoryLabel, 1);
+    auto* divider = CCLayerColor::create({255, 255, 255, 20}, m_panelWidth - 32.f, 1.f);
+    divider->setAnchorPoint({0.f, 0.f});
+    divider->setPosition({16.f, m_panelHeight - 36.f});
+    divider->ignoreAnchorPointForPosition(true);
+    m_chrome->addChild(divider, 1);
 
-        makeTextButton(menu, ">", menu_selector(PulseOverlay::onCategoryNext), 0, {32.f + catWidth + 14.f, rowTwoY}, 0.46f, soft);
+    // Search box ------------------------------------------------------------
+    if (m_view == View::Modules) {
+        const float searchW = std::min(172.f, m_panelWidth * 0.32f);
+        const float searchH = 20.f;
+        const float searchX = m_panelWidth - 16.f - searchW;
+        const float searchY = headerY;
 
-        const float searchW = std::min(160.f, m_panelWidth * 0.34f);
-        const float searchX = m_panelWidth - 12.f - searchW;
-        m_searchInput = CCTextInputNode::create(searchW, 22.f, "Search modules...", "chatFont.fnt");
+        auto* searchBg = CCLayerColor::create({7, 9, 18, 235}, searchW, searchH);
+        searchBg->setAnchorPoint({0.f, 0.f});
+        searchBg->setPosition({searchX, searchY - searchH * 0.5f});
+        searchBg->ignoreAnchorPointForPosition(true);
+        m_chrome->addChild(searchBg, 0);
+
+        auto* searchUnderline = CCLayerColor::create({accent.r, accent.g, accent.b, 140}, searchW, 1.f);
+        searchUnderline->setAnchorPoint({0.f, 0.f});
+        searchUnderline->setPosition({searchX, searchY - searchH * 0.5f});
+        searchUnderline->ignoreAnchorPointForPosition(true);
+        m_chrome->addChild(searchUnderline, 1);
+
+        m_searchInput = CCTextInputNode::create(searchW, searchH, "Search modules...", "chatFont.fnt");
         if (m_searchInput) {
             m_searchInput->setDelegate(this);
             m_searchInput->setMaxLabelLength(40);
             if (!m_searchQuery.empty()) m_searchInput->setString(m_searchQuery);
-            m_searchInput->setPosition({searchX + searchW * 0.5f, rowTwoY});
+            m_searchInput->setPosition({searchX + searchW * 0.5f, searchY});
             m_chrome->addChild(m_searchInput, 4);
         }
-    } else {
-        std::string crumb = m_view == View::Settings ? "Module settings" : "Session statistics";
-        auto* crumbLabel = makeLabel(crumb.c_str(), "chatFont.fnt", 0.42f);
-        crumbLabel->setAnchorPoint({0.f, 0.5f});
-        crumbLabel->setColor(soft);
-        crumbLabel->setPosition({16.f, rowTwoY});
-        m_chrome->addChild(crumbLabel, 1);
     }
 
-    // Footer
-    const float footerY = 16.f;
+    // Footer ----------------------------------------------------------------
+    const float footerY = 15.f;
+    auto* footerDivider = CCLayerColor::create({255, 255, 255, 14}, m_panelWidth - 32.f, 1.f);
+    footerDivider->setAnchorPoint({0.f, 0.f});
+    footerDivider->setPosition({16.f, 28.f});
+    footerDivider->ignoreAnchorPointForPosition(true);
+    m_chrome->addChild(footerDivider, 1);
+
     if (m_view == View::Modules) {
-        makeTextButton(menu, "< Prev", menu_selector(PulseOverlay::onPagePrev), 0, {30.f, footerY}, 0.4f, soft);
-        std::string pageText = std::to_string(m_page + 1) + "/" + std::to_string(std::max(1, m_pageCount));
-        m_pageLabel = makeLabel(pageText.c_str(), "chatFont.fnt", 0.4f);
-        m_pageLabel->setColor(soft);
-        m_pageLabel->setPosition({84.f, footerY});
+        makeTextButton(menu, "<", menu_selector(PulseOverlay::onPagePrev), 0, {22.f, footerY}, 0.46f, soft);
+        std::string pageText = std::to_string(m_page + 1) + " / " + std::to_string(std::max(1, m_pageCount));
+        m_pageLabel = makeLabel(pageText.c_str(), "chatFont.fnt", 0.34f);
+        m_pageLabel->setColor(dim);
+        m_pageLabel->setPosition({54.f, footerY});
         m_chrome->addChild(m_pageLabel, 1);
-        makeTextButton(menu, "Next >", menu_selector(PulseOverlay::onPageNext), 0, {142.f, footerY}, 0.4f, soft);
-        makeTextButton(menu, "Stats", menu_selector(PulseOverlay::onStats), 0, {200.f, footerY}, 0.4f, accent);
+        makeTextButton(menu, ">", menu_selector(PulseOverlay::onPageNext), 0, {86.f, footerY}, 0.46f, soft);
+
+        makePillButton(menu, "Stats", menu_selector(PulseOverlay::onStats), 0,
+                       {136.f, footerY}, {56.f, 18.f},
+                       ccColor4B{accent.r, accent.g, accent.b, 46}, accent, 0.34f);
     } else {
-        makeTextButton(menu, "< Back", menu_selector(PulseOverlay::onSettingsBack), 0, {34.f, footerY}, 0.4f, accent);
+        makeTextButton(menu, "< Back", menu_selector(PulseOverlay::onSettingsBack), 0, {38.f, footerY}, 0.4f, accent);
         if (m_view == View::Settings && !m_settingsModule.empty()) {
-            makeTextButton(menu, "Reset Defaults", menu_selector(PulseOverlay::onResetDefaults), 0, {118.f, footerY}, 0.38f, soft);
+            makeTextButton(menu, "Reset Defaults", menu_selector(PulseOverlay::onResetDefaults), 0, {122.f, footerY}, 0.36f, soft);
         }
     }
 
-    // Right side: Close + Theme
     {
-        auto* closeLabel = makeLabel("Close", "chatFont.fnt", 0.4f);
-        const float closeW = closeLabel->getContentSize().width * 0.4f;
-        makeTextButton(menu, "Close", menu_selector(PulseOverlay::onClose), 0, {m_panelWidth - 12.f - closeW * 0.5f, footerY}, 0.4f, kOff);
+        auto* closeLabel = makeLabel("Close", "chatFont.fnt", 0.36f);
+        const float closeW = closeLabel->getContentSize().width * 0.36f + 12.f;
+        const float closeX = m_panelWidth - 12.f - closeW * 0.5f;
+        makePillButton(menu, "Close", menu_selector(PulseOverlay::onClose), 0,
+                       {closeX, footerY}, {closeW, 18.f},
+                       ccColor4B{232, 122, 130, 40}, kOff, 0.36f);
 
         std::string themeText = "Theme: " + m_client->themeName();
-        auto* themeProbe = makeLabel(themeText.c_str(), "chatFont.fnt", 0.38f);
-        const float themeW = themeProbe->getContentSize().width * 0.38f;
-        makeTextButton(menu, themeText, menu_selector(PulseOverlay::onTheme), 0,
-                       {m_panelWidth - 12.f - closeW - 10.f - themeW * 0.5f, footerY}, 0.38f, soft);
+        auto* themeProbe = makeLabel(themeText.c_str(), "chatFont.fnt", 0.34f);
+        const float themeW = themeProbe->getContentSize().width * 0.34f + 14.f;
+        const float themeX = closeX - closeW * 0.5f - 6.f - themeW * 0.5f;
+        makePillButton(menu, themeText, menu_selector(PulseOverlay::onTheme), 0,
+                       {themeX, footerY}, {themeW, 18.f},
+                       ccColor4B{255, 255, 255, 16}, soft, 0.34f);
     }
 }
 
@@ -510,7 +669,8 @@ void PulseOverlay::rebuildContent() {
 
 void PulseOverlay::rebuildModuleRows() {
     auto& modules = m_client->modules();
-    const int cat = m_categories.empty() ? -1 : m_categories[std::clamp(m_categoryIndex, 0, static_cast<int>(m_categories.size()) - 1)];
+    if (m_categories.empty()) rebuildCategories();
+    const int cat = m_categories.empty() ? -1 : m_categories[static_cast<std::size_t>(std::clamp(m_categoryIndex, 0, static_cast<int>(m_categories.size()) - 1))];
 
     std::vector<std::string> ids;
     if (!m_searchQuery.empty()) {
@@ -528,20 +688,28 @@ void PulseOverlay::rebuildModuleRows() {
     }
 
     const int total = static_cast<int>(m_filtered.size());
+    if (m_view == View::Modules && m_subLabel) {
+        std::string countText = std::to_string(total) + (total == 1 ? " module" : " modules");
+        m_subLabel->setString(truncate(countText, 34).c_str());
+    }
     m_pageCount = std::max(1, (total + kRowsPerPage - 1) / kRowsPerPage);
     m_page = std::clamp(m_page, 0, m_pageCount - 1);
+    if (m_pageLabel) {
+        std::string pageText = std::to_string(m_page + 1) + " / " + std::to_string(std::max(1, m_pageCount));
+        m_pageLabel->setString(pageText.c_str());
+    }
 
     auto* menu = CCMenu::create();
     menu->setPosition({0.f, 0.f});
-    m_content->addChild(menu, 0);
+    m_content->addChild(menu, 2);
 
-    const float contentTop = m_panelHeight - 56.f;
-    const float rowStep = 26.f;
+    const float contentTop = m_panelHeight - 46.f;
+    const float rowStep = 27.f;
 
     if (total == 0) {
-        auto* empty = makeLabel("No modules match this filter.", "chatFont.fnt", 0.42f);
+        auto* empty = makeLabel("No modules match this filter.", "chatFont.fnt", 0.4f);
         empty->setColor(kDim);
-        empty->setPosition({m_panelWidth * 0.5f, contentTop - 70.f});
+        empty->setPosition({m_panelWidth * 0.5f, contentTop - 60.f});
         m_content->addChild(empty, 1);
         return;
     }
@@ -555,27 +723,46 @@ void PulseOverlay::rebuildModuleRows() {
         const auto* state = modules.find(id);
         if (!state) continue;
         const int row = i - first;
-        const float y = contentTop - 12.f - static_cast<float>(row) * rowStep;
+        const float y = contentTop - 10.f - static_cast<float>(row) * rowStep;
 
-        auto* name = makeLabel(truncate(state->def.name, 26).c_str(), "chatFont.fnt", 0.5f);
+        // Enabled state marker on the left edge.
+        auto* marker = CCLayerColor::create(
+            state->enabled ? ccColor4B{accent.r, accent.g, accent.b, 235} : ccColor4B{64, 70, 92, 200},
+            2.5f, 15.f);
+        marker->setAnchorPoint({0.f, 0.f});
+        marker->setPosition({10.f, y - 7.5f});
+        marker->ignoreAnchorPointForPosition(true);
+        m_content->addChild(marker, 1);
+
+        auto* name = makeLabel(truncate(state->def.name, 30).c_str(), "chatFont.fnt", 0.44f);
         name->setAnchorPoint({0.f, 0.5f});
-        name->setColor(state->enabled ? ccColor3B{255, 255, 255} : ccColor3B{184, 190, 206});
-        name->setPosition({14.f, y});
+        name->setColor(state->enabled ? ccColor3B{255, 255, 255} : ccColor3B{186, 192, 208});
+        name->setPosition({20.f, y + 5.f});
         m_content->addChild(name, 1);
 
-        // Right-aligned classification badge.
-        auto* badge = makeLabel(std::string(classificationName(state->def.classification)).c_str(), "chatFont.fnt", 0.3f);
-        badge->setAnchorPoint({1.f, 0.5f});
+        auto* desc = makeLabel(truncate(state->def.description, 64).c_str(), "chatFont.fnt", 0.26f);
+        desc->setAnchorPoint({0.f, 0.5f});
+        desc->setColor(kFaint);
+        desc->setPosition({20.f, y - 6.f});
+        m_content->addChild(desc, 1);
+
+        // Classification tag.
+        auto* badge = makeLabel(std::string(classificationName(state->def.classification)).c_str(), "chatFont.fnt", 0.28f);
+        badge->setAnchorPoint({0.5f, 0.5f});
         badge->setColor(classColor(state->def.classification));
-        badge->setPosition({m_panelWidth - 112.f, y});
+        badge->setPosition({m_panelWidth - 190.f, y});
         m_content->addChild(badge, 1);
 
         if (!state->def.settings.empty()) {
-            makeTextButton(menu, "CFG", menu_selector(PulseOverlay::onRowSettings), row, {m_panelWidth - 82.f, y}, 0.36f, accent);
+            makePillButton(menu, "CFG", menu_selector(PulseOverlay::onRowSettings), row,
+                           {m_panelWidth - 112.f, y}, {38.f, 16.f},
+                           ccColor4B{accent.r, accent.g, accent.b, 42}, accent, 0.3f);
         }
 
-        makeTextButton(menu, state->enabled ? "ON" : "OFF", menu_selector(PulseOverlay::onRowToggle), row,
-                       {m_panelWidth - 38.f, y}, 0.44f, state->enabled ? kGreen : kOff);
+        makePillButton(menu, state->enabled ? "ON" : "OFF", menu_selector(PulseOverlay::onRowToggle), row,
+                       {m_panelWidth - 48.f, y}, {48.f, 16.f},
+                       state->enabled ? ccColor4B{64, 200, 124, 82} : ccColor4B{86, 92, 116, 86},
+                       state->enabled ? kGreen : ccColor3B{196, 202, 218}, 0.3f);
     }
 }
 
@@ -587,7 +774,7 @@ void PulseOverlay::rebuildSettings() {
     auto& modules = m_client->modules();
     auto* state = modules.find(m_settingsModule);
     if (!state) {
-        auto* missing = makeLabel("Module not found.", "chatFont.fnt", 0.42f);
+        auto* missing = makeLabel("Module not found.", "chatFont.fnt", 0.4f);
         missing->setColor(kOff);
         missing->setPosition({m_panelWidth * 0.5f, m_panelHeight * 0.5f});
         m_content->addChild(missing, 1);
@@ -595,55 +782,51 @@ void PulseOverlay::rebuildSettings() {
     }
 
     const ccColor3B accent = accentOf(*m_client);
-    const float contentTop = m_panelHeight - 54.f;
+    const float contentTop = m_panelHeight - 52.f;
 
-    auto* title = makeLabel(state->def.name.c_str(), "chatFont.fnt", 0.55f);
-    title->setAnchorPoint({0.f, 0.5f});
-    title->setColor(accent);
-    title->setPosition({14.f, contentTop - 8.f});
-    m_content->addChild(title, 1);
-
-    const std::size_t wrapWidth = static_cast<std::size_t>(std::max(28.f, (m_panelWidth - 28.f) / 7.2f));
+    const std::size_t wrapWidth = static_cast<std::size_t>(std::max(28.f, (m_panelWidth - 32.f) / 6.4f));
     const std::string wrapped = wrapText(state->def.description, wrapWidth);
-    auto* desc = makeLabel(wrapped.c_str(), "chatFont.fnt", 0.32f);
+    auto* desc = makeLabel(wrapped.c_str(), "chatFont.fnt", 0.3f);
     desc->setAnchorPoint({0.f, 1.f});
     desc->setColor(kDim);
-    desc->setPosition({14.f, contentTop - 20.f});
+    desc->setPosition({16.f, contentTop});
     m_content->addChild(desc, 1);
 
     const int descLines = 1 + static_cast<int>(std::count(wrapped.begin(), wrapped.end(), '\n'));
-    float y = contentTop - 20.f - static_cast<float>(descLines) * 11.f - 14.f;
+    float y = contentTop - static_cast<float>(descLines) * 11.f - 14.f;
 
     auto* menu = CCMenu::create();
     menu->setPosition({0.f, 0.f});
     m_content->addChild(menu, 2);
 
     if (state->def.settings.empty()) {
-        auto* none = makeLabel("No adjustable settings.", "chatFont.fnt", 0.4f);
+        auto* none = makeLabel("No adjustable settings.", "chatFont.fnt", 0.38f);
         none->setColor(kDim);
         none->setAnchorPoint({0.f, 0.5f});
-        none->setPosition({14.f, y});
+        none->setPosition({16.f, y});
         m_content->addChild(none, 1);
         return;
     }
 
-    const float rowStep = 24.f;
-    for (std::size_t i = 0; i < state->def.settings.size() && i < 6; ++i) {
+    const float rowStep = 25.f;
+    for (std::size_t i = 0; i < state->def.settings.size() && i < 8; ++i) {
         const SettingDef& def = state->def.settings[i];
         auto valueIt = state->values.find(def.key);
         const SettingValue value = valueIt != state->values.end() ? valueIt->second : def.defaultValue;
 
-        auto* label = makeLabel(truncate(def.label.empty() ? def.key : def.label, 22).c_str(), "chatFont.fnt", 0.44f);
+        auto* label = makeLabel(truncate(def.label.empty() ? def.key : def.label, 28).c_str(), "chatFont.fnt", 0.4f);
         label->setAnchorPoint({0.f, 0.5f});
         label->setColor(kSoft);
-        label->setPosition({16.f, y});
+        label->setPosition({18.f, y});
         m_content->addChild(label, 1);
 
         const int baseTag = static_cast<int>(i) * 2;
         if (def.type == SettingType::Bool) {
             const bool on = value.asBool(def.defaultValue.asBool(false));
-            makeTextButton(menu, on ? "ON" : "OFF", menu_selector(PulseOverlay::onSettingAdjust), baseTag + 1,
-                           {m_panelWidth - 34.f, y}, 0.44f, on ? kGreen : kOff);
+            makePillButton(menu, on ? "ON" : "OFF", menu_selector(PulseOverlay::onSettingAdjust), baseTag + 1,
+                           {m_panelWidth - 44.f, y}, {48.f, 17.f},
+                           on ? ccColor4B{64, 200, 124, 82} : ccColor4B{86, 92, 116, 86},
+                           on ? kGreen : ccColor3B{196, 202, 218}, 0.32f);
         } else {
             std::string display;
             if (def.type == SettingType::Int) {
@@ -657,26 +840,29 @@ void PulseOverlay::rebuildSettings() {
             }
             if (!def.unit.empty()) display += " " + def.unit;
 
-            makeSmallButton(menu, "<", menu_selector(PulseOverlay::onSettingAdjust), baseTag,
-                            {m_panelWidth - 132.f, y}, 0.46f, kSoft);
-            auto* valueLabel = makeLabel(truncate(display, 14).c_str(), "chatFont.fnt", 0.4f);
+            makePillButton(menu, "<", menu_selector(PulseOverlay::onSettingAdjust), baseTag,
+                           {m_panelWidth - 150.f, y}, {22.f, 17.f},
+                           ccColor4B{255, 255, 255, 20}, kSoft, 0.36f);
+            auto* valueLabel = makeLabel(truncate(display, 16).c_str(), "chatFont.fnt", 0.36f);
             valueLabel->setColor(kGold);
-            valueLabel->setPosition({m_panelWidth - 82.f, y - 1.f});
+            valueLabel->setPosition({m_panelWidth - 96.f, y});
             m_content->addChild(valueLabel, 1);
-            makeSmallButton(menu, ">", menu_selector(PulseOverlay::onSettingAdjust), baseTag + 1,
-                            {m_panelWidth - 32.f, y}, 0.46f, kSoft);
+            makePillButton(menu, ">", menu_selector(PulseOverlay::onSettingAdjust), baseTag + 1,
+                           {m_panelWidth - 42.f, y}, {22.f, 17.f},
+                           ccColor4B{255, 255, 255, 20}, kSoft, 0.36f);
         }
 
         y -= rowStep;
     }
 
-    if (state->def.settings.size() > 6) {
-        auto* more = makeLabel("More settings available in config.json.", "chatFont.fnt", 0.3f);
+    if (state->def.settings.size() > 8) {
+        auto* more = makeLabel("More settings available in config.json.", "chatFont.fnt", 0.28f);
         more->setColor(kDim);
         more->setAnchorPoint({0.f, 0.5f});
-        more->setPosition({16.f, std::max(28.f, y)});
+        more->setPosition({16.f, std::max(36.f, y)});
         m_content->addChild(more, 1);
     }
+    (void)accent;
 }
 
 // ---------------------------------------------------------------------------
@@ -728,19 +914,22 @@ void PulseOverlay::rebuildStats() {
     menu->setPosition({0.f, 0.f});
     m_content->addChild(menu, 2);
 
-    float y = contentTop - 8.f;
+    float y = contentTop;
     for (const auto& line : lines) {
-        if (y < 32.f) break;
-        auto* label = makeLabel(truncate(line, 70).c_str(), "chatFont.fnt", 0.4f);
+        if (y < 58.f) break;
+        auto* label = makeLabel(truncate(line, 78).c_str(), "chatFont.fnt", 0.36f);
         label->setAnchorPoint({0.f, 0.5f});
         label->setColor(kSoft);
-        label->setPosition({16.f, y});
+        label->setPosition({18.f, y});
         m_content->addChild(label, 1);
-        y -= 19.f;
+        y -= 21.f;
     }
 
+    const ccColor3B accent = accentOf(*m_client);
     const std::string replayState = m_client->modules().isEnabled("replay.playback") ? "Disable Playback" : "Arm Playback";
-    makeTextButton(menu, replayState, menu_selector(PulseOverlay::onSettingAdjust), 0, {m_panelWidth - 86.f, 30.f}, 0.38f, kGold);
+    makePillButton(menu, replayState, menu_selector(PulseOverlay::onSettingAdjust), 0,
+                   {m_panelWidth - 84.f, 38.f}, {120.f, 18.f},
+                   ccColor4B{accent.r, accent.g, accent.b, 46}, accent, 0.32f);
 }
 
 // ---------------------------------------------------------------------------
@@ -869,6 +1058,21 @@ void PulseOverlay::openSettings(const std::string& moduleId) {
 }
 
 void PulseOverlay::closeSettings() {
+    m_view = View::Modules;
+    markDirty();
+}
+
+void PulseOverlay::onBarBrand(cocos2d::CCObject*) {
+    if (m_client) m_client->togglePanel();
+}
+
+void PulseOverlay::onCategoryTab(cocos2d::CCObject* sender) {
+    auto* item = static_cast<CCNode*>(sender);
+    if (!item) return;
+    const int index = item->getTag();
+    if (index < 0 || index >= static_cast<int>(m_categories.size())) return;
+    m_categoryIndex = index;
+    m_page = 0;
     m_view = View::Modules;
     markDirty();
 }
@@ -1006,6 +1210,7 @@ void PulseOverlay::textChanged(CCTextInputNode* node) {
     if (!node) return;
     m_searchQuery = node->getString();
     m_page = 0;
+    // Only the list rebuilds; the live input node must survive typing.
     m_contentDirty = true;
 }
 

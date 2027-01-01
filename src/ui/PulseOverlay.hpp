@@ -2,6 +2,7 @@
 
 #include <Geode/Geode.hpp>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -9,8 +10,9 @@ namespace pulse {
 
 class PulseClient;
 
-// Single in-game overlay: HUD labels, toast notifications, and the paged PULSE
-// control panel (module list, per-module settings, session statistics).
+// Single in-game overlay: a persistent top dock (MegaHack-style dropdown),
+// HUD readouts, toast notifications, and the PULSE control surface (module
+// list, per-module settings, session statistics).
 // One instance lives for the process lifetime and is re-parented onto each new
 // running scene so state survives level transitions.
 class PulseOverlay : public cocos2d::CCLayer, public TextInputDelegate {
@@ -42,13 +44,14 @@ public:
 private:
     enum class View : std::uint8_t { Modules, Settings, Stats };
 
+    void buildBar();
     void buildChrome();
     void rebuildContent();
     void rebuildModuleRows();
     void rebuildSettings();
     void rebuildStats();
+    void rebuildCategories();
     void updateHud();
-    void updateToast(float dt);
     void cycleCategory(int direction);
     void cyclePage(int direction);
     void openSettings(const std::string& moduleId);
@@ -59,12 +62,15 @@ private:
                                                    cocos2d::SEL_MenuHandler handler, int tag,
                                                    cocos2d::CCPoint position, float scale,
                                                    cocos2d::ccColor3B color);
-    CCMenuItemSpriteExtra* makeSmallButton(cocos2d::CCMenu* menu, const std::string& text,
-                                                    cocos2d::SEL_MenuHandler handler, int tag,
-                                                    cocos2d::CCPoint position, float scale,
-                                                    cocos2d::ccColor3B color);
+    CCMenuItemSpriteExtra* makePillButton(cocos2d::CCMenu* menu, const std::string& text,
+                                                   cocos2d::SEL_MenuHandler handler, int tag,
+                                                   cocos2d::CCPoint position, cocos2d::CCSize size,
+                                                   cocos2d::ccColor4B background, cocos2d::ccColor3B color,
+                                                   float scale);
 
     // Menu callbacks
+    void onBarBrand(cocos2d::CCObject* sender);
+    void onCategoryTab(cocos2d::CCObject* sender);
     void onClose(cocos2d::CCObject* sender);
     void onCategoryPrev(cocos2d::CCObject* sender);
     void onCategoryNext(cocos2d::CCObject* sender);
@@ -86,20 +92,25 @@ private:
     cocos2d::CCLayerColor* m_hudBg = nullptr;
     cocos2d::CCLabelBMFont* m_toastLabel = nullptr;
 
+    cocos2d::CCNode* m_barRoot = nullptr;
     cocos2d::CCNode* m_panelRoot = nullptr;
     cocos2d::CCLayerColor* m_dim = nullptr;
+    cocos2d::CCLayerColor* m_panelBorder = nullptr;
     cocos2d::CCLayerColor* m_panelBg = nullptr;
+    cocos2d::CCLayerColor* m_panelLine = nullptr;
     cocos2d::CCNode* m_chrome = nullptr;
     cocos2d::CCNode* m_content = nullptr;
-    cocos2d::CCLabelBMFont* m_categoryLabel = nullptr;
-    cocos2d::CCLabelBMFont* m_statusLabel = nullptr;
     cocos2d::CCLabelBMFont* m_pageLabel = nullptr;
+    cocos2d::CCLabelBMFont* m_subLabel = nullptr;
     CCTextInputNode* m_searchInput = nullptr;
 
     // Layout
+    cocos2d::CCPoint m_barOrigin{0.f, 0.f};
+    float m_barWidth = 92.f;
+    float m_barHeight = 26.f;
     cocos2d::CCPoint m_panelOrigin{0.f, 0.f};
-    float m_panelWidth = 460.f;
-    float m_panelHeight = 300.f;
+    float m_panelWidth = 620.f;
+    float m_panelHeight = 340.f;
     float m_winWidth = 480.f;
     float m_winHeight = 320.f;
 
@@ -113,6 +124,7 @@ private:
     int m_page = 0;
     int m_pageCount = 1;
     std::string m_settingsModule;
+    bool m_barDirty = true;
     bool m_contentDirty = true;
     bool m_chromeDirty = true;
 
@@ -122,9 +134,8 @@ private:
     std::string m_lastHudPosition;
     std::string m_lastToast;
     std::uint8_t m_themeR = 98, m_themeG = 138, m_themeB = 255;
-    float m_autoCloseKeyboardGuard = 0.f;
 
-    static constexpr int kRowsPerPage = 6;
+    static constexpr int kRowsPerPage = 8;
 };
 
 } // namespace pulse

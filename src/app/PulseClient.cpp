@@ -6,6 +6,7 @@
 #include <Geode/loader/Loader.hpp>
 #include <Geode/utils/Keyboard.hpp>
 #include <Geode/utils/general.hpp>
+#include <Geode/Enums.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -324,6 +325,12 @@ void PulseClient::refreshSettingsCache() {
     if (auto* mod = m_modules.find("hitboxes.player")) {
         m_hitboxFill = mod->values.count("fill") ? mod->values.at("fill").asBool(true) : true;
     }
+    if (auto* mod = m_modules.find("hitboxes.objects")) {
+        m_hitboxObjectsFill = mod->values.count("fill") ? mod->values.at("fill").asBool(true) : true;
+        m_hitboxSolids = mod->values.count("solids") ? mod->values.at("solids").asBool(true) : true;
+        m_hitboxHazards = mod->values.count("hazards") ? mod->values.at("hazards").asBool(true) : true;
+        m_hitboxInteractives = mod->values.count("interactives") ? mod->values.at("interactives").asBool(true) : true;
+    }
 }
 
 bool PulseClient::filterGameplayInput(bool down, int gdButton, bool isPlayer1) {
@@ -608,7 +615,9 @@ void PulseClient::drawMarkers() {
 
 void PulseClient::updateHitbox(PlayLayer* layer) {
     if (!layer) return;
-    const bool show = m_modules.isEnabled("hitboxes.player") && layer->m_player1 && !layer->m_player1->m_isDead;
+    const bool wantPlayer = m_modules.isEnabled("hitboxes.player");
+    const bool wantObjects = m_modules.isEnabled("hitboxes.objects");
+    const bool show = (wantPlayer && layer->m_player1) || wantObjects;
     if (!show) {
         if (m_hitboxDraw && m_hitboxWasVisible) m_hitboxDraw->clear();
         m_hitboxWasVisible = false;
@@ -617,14 +626,136 @@ void PulseClient::updateHitbox(PlayLayer* layer) {
     if (!m_hitboxDraw) return;
     m_hitboxDraw->clear();
     m_hitboxWasVisible = true;
-    const cocos2d::CCPoint pos = playerPositionInObjectLayer(layer, layer->m_player1);
-    constexpr float half = 15.0f; // vanilla cube hitbox is 30x30 units; approximation for all gamemodes
-    cocos2d::ccColor4F border{0.25f, 1.0f, 0.55f, 0.95f};
-    cocos2d::ccColor4F fill = m_hitboxFill ? cocos2d::ccColor4F{0.25f, 1.0f, 0.55f, 0.16f} : cocos2d::ccColor4F{0.25f, 1.0f, 0.55f, 0.0f};
-    m_hitboxDraw->drawRect(cocos2d::CCPoint{pos.x - half, pos.y - half}, cocos2d::CCPoint{pos.x + half, pos.y + half}, fill, 1.5f, border);
-    // Cross-hair centre marker.
-    cocos2d::ccColor4F center{0.25f, 1.0f, 0.55f, 0.9f};
-    m_hitboxDraw->drawDot(pos, 2.0f, center);
+
+    if (wantObjects) drawObjectHitboxes(layer);
+    if (wantPlayer) drawPlayerHitbox(layer);
+}
+
+void PulseClient::drawPlayerHitbox(PlayLayer* layer) {
+    PlayerObject* player = layer ? layer->m_player1 : nullptr;
+    if (!player || player->m_isDead || player->m_isHidden) return;
+
+    const cocos2d::CCPoint pos = playerPositionInObjectLayer(layer, player);
+
+    // GD's player collision box is 30x30 for cube/ball/wave/robot/spider/swing
+    // and 30x20 for ship/UFO, scaled by the vehicle size (mini = 0.6).
+    float halfW = 15.0f;
+    float halfH = 15.0f;
+    if (player->m_isShip || player->m_isBird) halfH = 10.0f;
+
+    float scale = 1.0f;
+    const float vehicle = player->m_vehicleSize;
+    if (vehicle > 0.2f && vehicle < 1.05f) scale = vehicle;
+    halfW *= scale;
+    halfH *= scale;
+
+    cocos2d::ccColor4F border{0.34f, 1.0f, 0.62f, 0.98f};
+    cocos2d::ccColor4F fill{0.34f, 1.0f, 0.62f, m_hitboxFill ? 0.18f : 0.0f};
+    m_hitboxDraw->drawRect(cocos2d::CCPoint{pos.x - halfW, pos.y - halfH},
+                           cocos2d::CCPoint{pos.x + halfW, pos.y + halfH}, fill, 1.5f, border);
+    cocos2d::ccColor4F center{1.0f, 1.0f, 1.0f, 0.92f};
+    m_hitboxDraw->drawDot(pos, 1.8f, center);
+}
+
+void PulseClient::drawObjectHitboxes(PlayLayer* layer) {
+    if (!layer || !layer->m_objects || !layer->m_objectLayer || !m_hitboxDraw) return;
+
+    const cocos2d::CCSize win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+    const cocos2d::CCPoint cornerA = layer->m_objectLayer->convertToNodeSpace(cocos2d::CCPoint{0.f, 0.f});
+    const cocos2d::CCPoint cornerB = layer->m_objectLayer->convertToNodeSpace(cocos2d::CCPoint{win.width, win.height});
+    const float margin = 80.f;
+    const float minX = std::min(cornerA.x, cornerB.x) - margin;
+    const float maxX = std::max(cornerA.x, cornerB.x) + margin;
+    const float minY = std::min(cornerA.y, cornerB.y) - margin;
+    const float maxY = std::max(cornerA.y, cornerB.y) + margin;
+
+    cocos2d::CCArray* objects = layer->m_objects;
+    const unsigned int total = objects->count();
+    const unsigned int scanLimit = std::min(total, 30000u);
+    constexpr int kMaxBoxesPerFrame = 1400;
+    int drawn = 0;
+
+    for (unsigned int i = 0; i < scanLimit && drawn < kMaxBoxesPerFrame; ++i) {
+        auto* raw = objects->objectAtIndex(i);
+        if (!raw) continue;
+        auto* object = static_cast<GameObject*>(raw);
+        if (!object->isVisible()) continue;
+
+        int kind = 0; // 1 = solid, 2 = hazard, 3 = interactive
+        switch (object->getType()) {
+            case GameObjectType::Solid:
+            case GameObjectType::Slope:
+            case GameObjectType::Breakable:
+            case GameObjectType::CollisionObject:
+                kind = 1;
+                break;
+            case GameObjectType::Hazard:
+            case GameObjectType::AnimatedHazard:
+                kind = 2;
+                break;
+            case GameObjectType::InverseGravityPortal:
+            case GameObjectType::NormalGravityPortal:
+            case GameObjectType::ShipPortal:
+            case GameObjectType::CubePortal:
+            case GameObjectType::YellowJumpPad:
+            case GameObjectType::PinkJumpPad:
+            case GameObjectType::GravityPad:
+            case GameObjectType::YellowJumpRing:
+            case GameObjectType::PinkJumpRing:
+            case GameObjectType::GravityRing:
+            case GameObjectType::InverseMirrorPortal:
+            case GameObjectType::NormalMirrorPortal:
+            case GameObjectType::BallPortal:
+            case GameObjectType::RegularSizePortal:
+            case GameObjectType::MiniSizePortal:
+            case GameObjectType::UfoPortal:
+            case GameObjectType::SecretCoin:
+            case GameObjectType::DualPortal:
+            case GameObjectType::SoloPortal:
+            case GameObjectType::WavePortal:
+            case GameObjectType::RobotPortal:
+            case GameObjectType::TeleportPortal:
+            case GameObjectType::GreenRing:
+            case GameObjectType::Collectible:
+            case GameObjectType::UserCoin:
+            case GameObjectType::DropRing:
+            case GameObjectType::SpiderPortal:
+            case GameObjectType::RedJumpPad:
+            case GameObjectType::RedJumpRing:
+            case GameObjectType::CustomRing:
+            case GameObjectType::DashRing:
+            case GameObjectType::GravityDashRing:
+            case GameObjectType::SwingPortal:
+            case GameObjectType::GravityTogglePortal:
+            case GameObjectType::SpiderOrb:
+            case GameObjectType::SpiderPad:
+            case GameObjectType::TeleportOrb:
+                kind = 3;
+                break;
+            default:
+                continue;
+        }
+
+        if (kind == 1 && !m_hitboxSolids) continue;
+        if (kind == 2 && !m_hitboxHazards) continue;
+        if (kind == 3 && !m_hitboxInteractives) continue;
+
+        const cocos2d::CCRect rect = object->getObjectRect();
+        if (rect.size.width <= 0.f || rect.size.height <= 0.f) continue;
+        if (rect.origin.x > maxX || rect.origin.x + rect.size.width < minX) continue;
+        if (rect.origin.y > maxY || rect.origin.y + rect.size.height < minY) continue;
+
+        float r = 0.30f, g = 0.95f, b = 0.55f;
+        if (kind == 2) { r = 1.0f; g = 0.26f; b = 0.32f; }
+        else if (kind == 3) { r = 1.0f; g = 0.82f; b = 0.28f; }
+
+        cocos2d::ccColor4F border{r, g, b, 0.95f};
+        cocos2d::ccColor4F fill{r, g, b, m_hitboxObjectsFill ? 0.18f : 0.0f};
+        m_hitboxDraw->drawRect(cocos2d::CCPoint{rect.origin.x, rect.origin.y},
+                               cocos2d::CCPoint{rect.origin.x + rect.size.width, rect.origin.y + rect.size.height},
+                               fill, 1.0f, border);
+        ++drawn;
+    }
 }
 
 void PulseClient::clearLevelDrawNodes() {

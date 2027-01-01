@@ -130,6 +130,8 @@ private:
     void updateLevelDrawNodes(PlayLayer* layer);
     void drawMarkers();
     void updateHitbox(PlayLayer* layer);
+    void drawPlayerHitbox(PlayLayer* layer);
+    void drawObjectHitboxes(PlayLayer* layer);
     void clearLevelDrawNodes();
     std::optional<Replay> findLatestReplayForLevel() const;
     static std::string levelKeyFor(PlayLayer* layer, std::string& name, std::string& creator, std::string& fingerprint);
@@ -182,6 +184,10 @@ private:
     bool m_blockPlaybackInput = true;
     int m_maxMarkers = 50;
     bool m_hitboxFill = true;
+    bool m_hitboxObjectsFill = true;
+    bool m_hitboxSolids = true;
+    bool m_hitboxHazards = true;
+    bool m_hitboxInteractives = true;
 
     // UI state
     bool m_panelOpen = false;

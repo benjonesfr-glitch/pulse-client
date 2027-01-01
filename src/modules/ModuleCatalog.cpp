@@ -114,8 +114,14 @@ void registerModuleCatalog(ModuleManager& modules) {
     add(module("practice.death-markers", "Death Markers", "Mark the positions of recent deaths in the current level. Practice information; Yellow-assisted.", Category::Practice, Classification::Yellow, false,
         {intSetting("max-markers", "Maximum Markers", 50, 1, 200, 1)}, {"practice", "deaths"}));
 
-    add(module("hitboxes.player", "Player Hitbox", "Draw an approximate 30x30 player hitbox overlay at the player position.", Category::Hitboxes, Classification::Green, false,
+    add(module("hitboxes.player", "Player Hitbox", "Draw the real player hitbox at the player's collision position, sized for the current gamemode and mini state.", Category::Hitboxes, Classification::Green, false,
         {boolSetting("fill", "Translucent Fill", true)}, {"hitbox", "debug"}));
+
+    add(module("hitboxes.objects", "Object Hitboxes", "Draw collision hitboxes for visible level objects: solids (green), hazards (red) and interactives (amber).", Category::Hitboxes, Classification::Green, false,
+        {boolSetting("fill", "Translucent Fill", true),
+         boolSetting("solids", "Solids & Slopes", true),
+         boolSetting("hazards", "Hazards", true),
+         boolSetting("interactives", "Portals, Orbs & Pads", true)}, {"hitbox", "objects", "collision", "debug"}));
 
     add(module("replay.auto-record", "Auto Record", "Record gameplay inputs for the current attempt and save a replay when it ends.", Category::Replay, Classification::Green, false,
         {intSetting("max-events", "Max Events", 50000, 1000, 500000, 1000)}, {"replay", "recording"}));
