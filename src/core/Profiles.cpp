@@ -86,6 +86,7 @@ bool ProfileManager::validName(std::string_view name) {
 
 void ProfileManager::initializeBuiltins() {
     m_profiles.clear();
+    m_activeProfile.clear();
     for (const auto& spec : builtinSpecs()) {
         Profile p;
         p.id = spec.id;
@@ -123,7 +124,56 @@ bool ProfileManager::apply(std::string_view id, ModuleManager& modules) const {
     }
 
     if (!profile->snapshot.isObject()) return false;
-    return modules.loadState(profile->snapshot);
+    // Apply field by field instead of ModuleManager::loadState so every changed
+    // flag and setting fires the manager's change callback. Runtime hooks rely
+    // on that callback to start/stop recording, refresh caches and persist.
+    for (const auto& moduleId : modules.order()) {
+        const auto& entry = profile->snapshot.at(moduleId);
+        if (!entry.isObject()) continue;
+        const ModuleState* state = modules.find(moduleId);
+        if (!state) continue;
+        const auto& settings = entry.at("settings");
+        if (settings.isObject()) {
+            for (const auto& def : state->def.settings) {
+                if (!settings.contains(def.key)) continue;
+                const auto& raw = settings.at(def.key);
+                std::optional<SettingValue> value;
+                switch (def.type) {
+                    case SettingType::Bool:
+                        if (raw.isBool()) value = SettingValue(raw.asBool());
+                        break;
+                    case SettingType::Int:
+                        if (raw.isNumber()) value = SettingValue(static_cast<int>(raw.asNumber()));
+                        break;
+                    case SettingType::Float:
+                        if (raw.isNumber()) value = SettingValue(raw.asNumber());
+                        break;
+                    case SettingType::Choice:
+                    case SettingType::Keybind:
+                        if (raw.isString()) value = SettingValue(raw.asString());
+                        break;
+                }
+                if (value) modules.setSetting(moduleId, def.key, std::move(*value));
+            }
+        }
+        if (entry.at("favorite").isBool()) modules.setFavorite(moduleId, entry.at("favorite").asBool());
+        if (entry.at("enabled").isBool()) modules.setEnabled(moduleId, entry.at("enabled").asBool());
+    }
+    return true;
+}
+
+void ProfileManager::setActiveProfile(std::string_view id) {
+    if (id.empty()) {
+        m_activeProfile.clear();
+        return;
+    }
+    if (find(id)) m_activeProfile = std::string(id);
+}
+
+bool ProfileManager::activate(std::string_view id, ModuleManager& modules) {
+    if (!apply(id, modules)) return false;
+    m_activeProfile = std::string(id);
+    return true;
 }
 
 OperationResult ProfileManager::create(std::string_view id, std::string_view name, std::string_view description, const ModuleManager& modules) {
@@ -146,6 +196,7 @@ bool ProfileManager::remove(std::string_view id) {
     Profile* profile = find(id);
     if (!profile || profile->builtin) return false;
     m_profiles.erase(m_profiles.begin() + (profile - m_profiles.data()));
+    if (m_activeProfile == id) m_activeProfile.clear();
     for (auto it = m_levelProfiles.begin(); it != m_levelProfiles.end();) {
         if (it->second == id) it = m_levelProfiles.erase(it);
         else ++it;
@@ -246,6 +297,7 @@ json::Value ProfileManager::saveState() const {
         custom.push(std::move(entry));
     }
     out["custom"] = std::move(custom);
+    out["activeProfile"] = m_activeProfile;
     json::Value perLevel = json::Value::object();
     for (const auto& [level, profile] : m_levelProfiles) perLevel[level] = profile;
     out["perLevel"] = std::move(perLevel);
@@ -260,6 +312,7 @@ bool ProfileManager::loadState(const json::Value& state, std::string* error) {
     // Keep built-ins, drop previous custom entries.
     m_profiles.erase(std::remove_if(m_profiles.begin(), m_profiles.end(), [](const auto& p) { return !p.builtin; }), m_profiles.end());
     m_levelProfiles.clear();
+    m_activeProfile.clear();
 
     const auto& custom = state.at("custom");
     if (custom.isArray()) {
@@ -284,6 +337,10 @@ bool ProfileManager::loadState(const json::Value& state, std::string* error) {
             if (!value.isString() || !find(value.asString())) continue;
             m_levelProfiles[level] = value.asString();
         }
+    }
+    const auto& active = state.at("activeProfile");
+    if (active.isString() && find(active.asString())) {
+        m_activeProfile = active.asString();
     }
     (void)makeBuiltinSnapshot;
     return true;

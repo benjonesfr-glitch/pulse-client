@@ -32,7 +32,16 @@ public:
     Profile* find(std::string_view id);
 
     // Returns false for unknown ids or attempts to delete a built-in profile.
+    // Custom profiles restore every module flag and setting and notify through
+    // ModuleManager so runtime hooks react immediately.
     bool apply(std::string_view id, ModuleManager& modules) const;
+
+    // Active profile selection (persisted with the profile state). activate()
+    // applies the profile first and only records it on success.
+    const std::string& activeProfile() const { return m_activeProfile; }
+    void setActiveProfile(std::string_view id);
+    bool activate(std::string_view id, ModuleManager& modules);
+
     OperationResult create(std::string_view id, std::string_view name, std::string_view description, const ModuleManager& modules);
     bool remove(std::string_view id);
     bool rename(std::string_view id, std::string_view name);
@@ -53,6 +62,7 @@ public:
 private:
     std::vector<Profile> m_profiles;
     std::map<std::string, std::string> m_levelProfiles;
+    std::string m_activeProfile;
 
     static bool validId(std::string_view id);
     static bool validName(std::string_view name);
