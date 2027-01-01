@@ -342,6 +342,8 @@ void PulseOverlay::setPanelVisible(bool open) {
         m_touchActive = false;
         m_searchFocused = false;
         m_searchQuery.clear();
+        m_favFilter = false;
+        m_activeFilter = false;
         m_editActive = false;
         m_captureModule.clear();
         m_captureKey.clear();
@@ -2203,6 +2205,9 @@ void PulseOverlay::onBasePress(const BaseHit& hit) {
             if (m_openMenu == hit.id) m_openMenu.clear();
             else m_openMenu = hit.id;
             m_searchFocused = false;
+            m_searchQuery.clear();
+            m_favFilter = false;
+            m_activeFilter = false;
             m_menuScroll = 0.f;
             closePopover();
             saveUiState();
@@ -2473,6 +2478,9 @@ bool PulseOverlay::handleKey(int keyCode, std::uint8_t modifiers) {
         }
         if (!m_openMenu.empty()) {
             m_openMenu.clear();
+            m_searchQuery.clear();
+            m_favFilter = false;
+            m_activeFilter = false;
             saveUiState();
             m_baseDirty = true;
             return true;
@@ -2656,6 +2664,9 @@ bool PulseOverlay::ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent*) {
         && y >= m_resultsY && y <= m_resultsY + m_resultsH;
     if (!inPrimary && !inResults && !m_openMenu.empty()) {
         m_openMenu.clear();
+        m_searchQuery.clear();
+        m_favFilter = false;
+        m_activeFilter = false;
         saveUiState();
         m_baseDirty = true;
     }
