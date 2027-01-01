@@ -185,6 +185,14 @@ bool PulseOverlay::init() {
     m_searchBg->setVisible(false);
     m_barRoot->addChild(m_searchBg, 1);
 
+    // Rebuilt dock content lives under its own node; the background, search
+    // field and input above are persistent children that must never be
+    // detached (removeAllChildren would drop the only retain on them).
+    m_barContent = CCNode::create();
+    m_barContent->setAnchorPoint({0.f, 0.f});
+    m_barContent->setPosition({0.f, 0.f});
+    m_barRoot->addChild(m_barContent, 2);
+
     m_searchInput = CCTextInputNode::create(140.f, 16.f, "Search modules...", "chatFont.fnt");
     if (m_searchInput) {
         m_searchInput->setDelegate(this);
@@ -266,7 +274,13 @@ void PulseOverlay::setPanelVisible(bool open) {
         m_chromeDirty = true;
         m_contentDirty = true;
         if (m_searchBg) m_searchBg->setVisible(true);
-        if (m_searchInput) m_searchInput->setVisible(true);
+        if (m_searchInput) {
+            // The delegate is dropped on close so a hidden field never takes
+            // text; reattach it before the field becomes visible again.
+            m_searchInput->setDelegate(this);
+            m_searchInput->setVisible(true);
+        }
+        geode::log::info("PULSE panel opening: state applied");
     } else if (m_panelOpen) {
         m_panelOpen = false;
         m_closing = true;
@@ -385,10 +399,11 @@ void PulseOverlay::addRect(CCNode* parent, float x, float y, float w, float h, c
     parent->addChild(rect, 1);
 }
 
-void PulseOverlay::addChromeButton(int action, int aux, float x, float y, float w, float h,
+void PulseOverlay::addChromeButton(CCNode* parent, int action, int aux, float x, float y, float w, float h,
                                    const std::string& text, ccColor4B bg, ccColor3B fg, float scale) {
-    addRect(m_chromeRoot, x, y, w, h, bg);
-    addLabel(m_chromeRoot, text, x + w * 0.5f, y + h * 0.5f + 0.5f, scale, fg, 0.5f, 0.5f);
+    if (!parent) return;
+    addRect(parent, x, y, w, h, bg);
+    addLabel(parent, text, x + w * 0.5f, y + h * 0.5f + 0.5f, scale, fg, 0.5f, 0.5f);
     ButtonHit hit;
     hit.action = action;
     hit.aux = aux;
@@ -405,12 +420,7 @@ void PulseOverlay::addChromeButton(int action, int aux, float x, float y, float 
 void PulseOverlay::rebuildChrome() {
     if (!m_chromeRoot || !m_barRoot) return;
     m_chromeRoot->removeAllChildren();
-    m_barRoot->removeAllChildren();
-    // Re-add persistent children of the bar root that are not rebuilt.
-    m_barRoot->addChild(m_barBg, 0);
-    m_barRoot->addChild(m_barLine, 1);
-    m_barRoot->addChild(m_searchBg, 1);
-    if (m_searchInput) m_barRoot->addChild(m_searchInput, 4);
+    if (m_barContent) m_barContent->removeAllChildren();
 
     m_buttons.clear();
     m_chromeDirty = false;
@@ -450,8 +460,8 @@ void PulseOverlay::rebuildChrome() {
 
     // Brand pill (always visible, toggles the panel)
     const float brandW = 50.f;
-    addRect(m_barRoot, m_barX, m_barY + 2.f, brandW, 18.f, rgba(m_pal.header, 255));
-    addLabel(m_barRoot, "PULSE", m_barX + brandW * 0.5f, m_barY + 11.5f, 0.36f, {255, 255, 255}, 0.5f, 0.5f);
+    addRect(m_barContent, m_barX, m_barY + 2.f, brandW, 18.f, rgba(m_pal.header, 255));
+    addLabel(m_barContent, "PULSE", m_barX + brandW * 0.5f, m_barY + 11.5f, 0.36f, {255, 255, 255}, 0.5f, 0.5f);
     {
         ButtonHit hit;
         hit.action = ActBrand;
@@ -485,7 +495,7 @@ void PulseOverlay::rebuildChrome() {
     cursor += searchW + 4.f;
 
     auto barBtn = [&](int action, int aux, const std::string& text, float w, bool active) {
-        addChromeButton(action, aux, cursor, btnY, w, btnH, text,
+        addChromeButton(m_barContent, action, aux, cursor, btnY, w, btnH, text,
                         active ? rgba(m_pal.accent, 255) : rgba(m_pal.rowHover, 255),
                         active ? ccColor3B{20, 18, 28} : m_pal.textPrimary, 0.30f);
         cursor += w + 2.f;
@@ -498,13 +508,13 @@ void PulseOverlay::rebuildChrome() {
     float right = m_barX + m_barW - 2.f;
     auto rightBtn = [&](int action, int aux, const std::string& text, float w) {
         right -= w;
-        addChromeButton(action, aux, right, btnY, w, btnH, text, rgba(m_pal.rowHover, 255), m_pal.textPrimary, 0.30f);
+        addChromeButton(m_barContent, action, aux, right, btnY, w, btnH, text, rgba(m_pal.rowHover, 255), m_pal.textPrimary, 0.30f);
         right -= 2.f;
     };
     rightBtn(ActClose, 0, "X", 16.f);
     rightBtn(ActWsNext, 0, ">", 14.f);
     const std::string wsText = std::to_string(m_workspace + 1) + "/" + std::to_string(m_workspaceCount);
-    addLabel(m_chromeRoot, wsText, right - 14.f, btnY + btnH * 0.5f + 0.5f, 0.30f, m_pal.textSecondary, 0.5f, 0.5f);
+    addLabel(m_barContent, wsText, right - 14.f, btnY + btnH * 0.5f + 0.5f, 0.30f, m_pal.textSecondary, 0.5f, 0.5f);
     right -= 28.f;
     rightBtn(ActWsPrev, 0, "<", 14.f);
 
@@ -519,8 +529,8 @@ void PulseOverlay::rebuildChrome() {
     addLabel(m_chromeRoot, truncate(footer, 78), m_panelX + 8.f, m_panelY + 9.5f, 0.29f, m_pal.textSecondary, 0.f, 0.5f);
 
     const float resetW = 58.f;
-    addChromeButton(ActResetLayout, 0, m_panelX + m_panelW - resetW - 4.f, m_panelY + 3.f, resetW, 13.f,
-                    "Reset Layout", rgba(m_pal.rowHover, 255), m_pal.textPrimary, 0.27f);
+    addChromeButton(m_chromeRoot, ActResetLayout, 0, m_panelX + m_panelW - resetW - 4.f, m_panelY + 3.f, resetW,
+                    13.f, "Reset Layout", rgba(m_pal.rowHover, 255), m_pal.textPrimary, 0.27f);
 }
 
 // ---------------------------------------------------------------------------
@@ -1264,8 +1274,14 @@ void PulseOverlay::update(float dt) {
     }
 
     if (m_panelOpen) {
-        if (m_chromeDirty) rebuildChrome();
-        if (m_contentDirty) rebuildColumns();
+        if (m_chromeDirty) {
+            rebuildChrome();
+            geode::log::info("PULSE overlay chrome rebuilt");
+        }
+        if (m_contentDirty) {
+            rebuildColumns();
+            geode::log::info("PULSE overlay columns rebuilt rows={} cols={}", m_rows.size(), m_columns.size());
+        }
     }
 
     if (m_toastLabel) {

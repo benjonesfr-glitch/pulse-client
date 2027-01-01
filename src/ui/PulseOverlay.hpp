@@ -138,8 +138,8 @@ private:
     void addLabel(cocos2d::CCNode* parent, const std::string& text, float x, float y, float scale,
                   cocos2d::ccColor3B color, float anchorX = 0.f, float anchorY = 0.5f);
     void addRect(cocos2d::CCNode* parent, float x, float y, float w, float h, cocos2d::ccColor4B color);
-    void addChromeButton(int action, int aux, float x, float y, float w, float h, const std::string& text,
-                         cocos2d::ccColor4B bg, cocos2d::ccColor3B fg, float scale);
+    void addChromeButton(cocos2d::CCNode* parent, int action, int aux, float x, float y, float w, float h,
+                         const std::string& text, cocos2d::ccColor4B bg, cocos2d::ccColor3B fg, float scale);
     bool hitRect(float x, float y, float w, float h, const cocos2d::CCPoint& p) const;
     static const char* classGlyph(Classification c);
     static cocos2d::ccColor3B classColor(Classification c);
@@ -171,6 +171,7 @@ private:
     cocos2d::CCNode* m_columnsRoot = nullptr;
     cocos2d::CCNode* m_popoverRoot = nullptr;
     cocos2d::CCNode* m_barRoot = nullptr;
+    cocos2d::CCNode* m_barContent = nullptr;
     cocos2d::CCLayerColor* m_barBg = nullptr;
     cocos2d::CCLayerColor* m_barLine = nullptr;
     cocos2d::CCLayerColor* m_searchBg = nullptr;
