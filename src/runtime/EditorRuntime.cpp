@@ -130,9 +130,15 @@ bool hasGroup(GameObject* object, int group) {
 
 void moveObjectBy(LevelEditorLayer* layer, GameObject* object, float dx, float dy) {
     if (!layer || !object) return;
+    // LevelEditorLayer::objectMoved has no Windows binding address in 2.2091.
+    // EditorUI::moveObject is the Windows-bound editor move path (win 0x1fee70).
+    EditorUI* ui = layer->m_editorUI ? layer->m_editorUI : EditorUI::get();
+    if (ui) {
+        ui->moveObject(object, {dx, dy});
+        return;
+    }
     const cocos2d::CCPoint pos = object->getPosition();
     object->setPosition({pos.x + dx, pos.y + dy});
-    layer->objectMoved(object);
 }
 
 std::string fmtFloat(float value, int decimals = 1) {

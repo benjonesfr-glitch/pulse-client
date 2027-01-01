@@ -406,7 +406,6 @@ bool spawnGenerated(const std::vector<EditorObject>& objects, int maxObjects) {
         created->setRotation(static_cast<float>(object.rotation));
         created->setScaleX(static_cast<float>(std::clamp(object.scaleX, 0.05, 64.0)));
         created->setScaleY(static_cast<float>(std::clamp(object.scaleY, 0.05, 64.0)));
-        layer->objectMoved(created);
         ++spawned;
     }
     if (spawned > 0) {
