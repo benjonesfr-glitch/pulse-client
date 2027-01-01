@@ -708,7 +708,7 @@ void PulseOverlay::rebuildStats() {
         lines.push_back(buf);
     }
     lines.push_back(std::string("Assist latch: ") +
-                    (stats.assistLatched ? std::string(classificationName(session.activeAttempt().highestClassification)) : std::string("CLEAN")) +
+                    (stats.assistLatched ? std::string(classificationName(session.activeAttempt().highest)) : std::string("CLEAN")) +
                     "   Session touched: " + (session.sessionTouchedByAssistance() ? "yes" : "no"));
 
     std::size_t stored = 0;
@@ -790,7 +790,7 @@ void PulseOverlay::updateHud() {
     }
     if (showStatus) {
         if (m_client->attemptActive() || stats.assistLatched) {
-            const Classification highest = m_client->session().activeAttempt().highestClassification;
+            const Classification highest = m_client->session().activeAttempt().highest;
             text += stats.assistLatched
                         ? std::string("Status: ASSISTED ") + std::string(classificationName(highest))
                         : std::string("Status: CLEAN");
