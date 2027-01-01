@@ -2,6 +2,7 @@
 
 #include <Geode/Geode.hpp>
 
+#include "core/Modules.hpp"
 #include "core/Types.hpp"
 
 #include <map>

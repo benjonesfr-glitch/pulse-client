@@ -29,6 +29,12 @@ GLubyte lerpByte(GLubyte a, GLubyte b, float t) {
     return static_cast<GLubyte>(a + (b - a) * t);
 }
 
+void setLayer(CCLayerColor* layer, ccColor3B color, GLubyte alpha) {
+    if (!layer) return;
+    layer->setColor(color);
+    layer->setOpacity(alpha);
+}
+
 ccColor3B mix(ccColor3B a, ccColor3B b, float t) {
     return ccColor3B{lerpByte(a.r, b.r, t), lerpByte(a.g, b.g, t), lerpByte(a.b, b.b, t)};
 }
@@ -410,33 +416,32 @@ void PulseOverlay::rebuildChrome() {
     // ---- panel background ----
     m_dim->setPosition({0.f, 0.f});
     m_dim->setContentSize({m_winW, m_winH});
-    m_dim->setColor(rgba(m_pal.dim, static_cast<GLubyte>(m_pal.dimOpacity)));
-    m_dim->setOpacity(255);
+    setLayer(m_dim, m_pal.dim, static_cast<GLubyte>(m_pal.dimOpacity));
 
     const float border = 1.f;
     m_panelBorder->setPosition({m_panelX - border, m_panelY - border});
     m_panelBorder->setContentSize({m_panelW + border * 2.f, m_panelH + border * 2.f});
-    m_panelBorder->setColor(rgba(m_pal.border, 255));
+    setLayer(m_panelBorder, m_pal.border, 255);
     m_panelBg->setPosition({m_panelX, m_panelY});
     m_panelBg->setContentSize({m_panelW, m_panelH});
-    m_panelBg->setColor(rgba(m_pal.panel, static_cast<GLubyte>(m_pal.panelOpacity)));
+    setLayer(m_panelBg, m_pal.panel, static_cast<GLubyte>(m_pal.panelOpacity));
     m_panelLine->setPosition({m_panelX, m_panelY + m_panelH - 1.f});
     m_panelLine->setContentSize({m_panelW, 1.f});
-    m_panelLine->setColor(rgba(m_pal.accent, 255));
+    setLayer(m_panelLine, m_pal.accent, 255);
 
     m_footerBg->setPosition({m_panelX + 1.f, m_panelY + 1.f});
     m_footerBg->setContentSize({m_panelW - 2.f, 17.f});
-    m_footerBg->setColor(rgba(m_pal.panelAlt, 255));
+    setLayer(m_footerBg, m_pal.panelAlt, 255);
 
     // ---- dock bar ----
     m_barBg->setVisible(m_panelOpen);
     m_barBg->setPosition({m_barX, m_barY});
     m_barBg->setContentSize({m_barW, m_barH});
-    m_barBg->setColor(rgba(m_pal.panel, static_cast<GLubyte>(m_pal.panelOpacity)));
+    setLayer(m_barBg, m_pal.panel, static_cast<GLubyte>(m_pal.panelOpacity));
     m_barLine->setVisible(m_panelOpen);
     m_barLine->setPosition({m_barX, m_barY});
     m_barLine->setContentSize({m_barW, 1.f});
-    m_barLine->setColor(rgba(m_pal.border, 255));
+    setLayer(m_barLine, m_pal.border, 255);
 
     const float btnH = 16.f;
     const float btnY = m_barY + (m_barH - btnH) * 0.5f;
@@ -461,7 +466,7 @@ void PulseOverlay::rebuildChrome() {
     const float searchW = std::clamp(m_barW * 0.30f, 96.f, 190.f);
     m_searchBg->setPosition({cursor, btnY});
     m_searchBg->setContentSize({searchW, btnH});
-    m_searchBg->setColor(rgba(m_pal.track, 255));
+    setLayer(m_searchBg, m_pal.track, 255);
     if (m_searchInput) {
         m_searchInput->setPosition({cursor + searchW * 0.5f, btnY + btnH * 0.5f});
         m_searchInput->setContentSize({searchW - 8.f, btnH});
@@ -1243,7 +1248,7 @@ void PulseOverlay::update(float dt) {
         const float ease = 1.f - (1.f - m_anim) * (1.f - m_anim);
         m_panelRoot->setPositionY(-(1.f - ease) * 5.f);
         if (m_dim) {
-            m_dim->setColor(rgba(m_pal.dim, static_cast<GLubyte>(std::lround(m_pal.dimOpacity * ease))));
+            setLayer(m_dim, m_pal.dim, static_cast<GLubyte>(std::lround(m_pal.dimOpacity * ease)));
         }
     }
 
