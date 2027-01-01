@@ -93,7 +93,17 @@ ConfigLoadResult ConfigStore::loadFromFile(const std::filesystem::path& path) {
         auto backup = path;
         backup += ".corrupt-" + timestampSuffix();
         std::filesystem::rename(path, backup, ec);
-        if (!ec) result.corruptBackup = backup;
+        if (ec) {
+            // Windows can refuse a rename when another handle is open; fall back to
+            // copy-and-remove so the corrupt file is still preserved, never silently lost.
+            ec.clear();
+            std::filesystem::copy_file(path, backup, std::filesystem::copy_options::overwrite_existing, ec);
+            if (!ec) {
+                std::error_code removeEc;
+                std::filesystem::remove(path, removeEc);
+            }
+        }
+        if (std::filesystem::exists(backup, ec)) result.corruptBackup = backup;
         return result;
     }
 

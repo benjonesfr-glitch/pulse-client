@@ -1,0 +1,7 @@
+{
+  "id": "default",
+  "name": "Default Click Pack",
+  "version": 1,
+  "description": "Built-in silent click pack placeholder; custom packs are loaded from the PULSE save directory.",
+  "clicks": []
+}

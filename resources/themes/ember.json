@@ -1,0 +1,8 @@
+{
+  "id": "ember",
+  "name": "Ember",
+  "version": 1,
+  "accent": [236, 112, 64],
+  "background": [30, 20, 18, 246],
+  "text": [244, 228, 222]
+}

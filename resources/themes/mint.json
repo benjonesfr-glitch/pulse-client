@@ -1,0 +1,8 @@
+{
+  "id": "mint",
+  "name": "Mint",
+  "version": 1,
+  "accent": [64, 214, 164],
+  "background": [14, 28, 26, 246],
+  "text": [222, 244, 236]
+}

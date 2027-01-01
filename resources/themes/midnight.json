@@ -1,0 +1,8 @@
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "version": 1,
+  "accent": [98, 138, 255],
+  "background": [18, 22, 38, 246],
+  "text": [224, 230, 244]
+}
