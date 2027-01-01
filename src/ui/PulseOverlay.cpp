@@ -589,11 +589,12 @@ void PulseOverlay::rebuildColumns() {
         int& pageRef = m_catPage[cat];
         pageRef = std::clamp(pageRef, 0, pageCount - 1);
 
-        // Header strip
+        // Header strip. colNode is positioned at x, so children are laid out
+        // in column-local coordinates starting at 0.
         const float headerY = top - m_pal.headerH;
-        addRect(colNode, x, headerY, m_colW, m_pal.headerH, rgba(m_pal.rowHover, 255));
-        addRect(colNode, x, headerY, 2.f, m_pal.headerH, rgba(m_pal.header, 255));
-        addLabel(colNode, truncate(std::string(categoryName(cat)), 15), x + 5.f, headerY + m_pal.headerH * 0.5f + 0.5f,
+        addRect(colNode, 0.f, headerY, m_colW, m_pal.headerH, rgba(m_pal.rowHover, 255));
+        addRect(colNode, 0.f, headerY, 2.f, m_pal.headerH, rgba(m_pal.header, 255));
+        addLabel(colNode, truncate(std::string(categoryName(cat)), 15), 5.f, headerY + m_pal.headerH * 0.5f + 0.5f,
                  0.30f, m_pal.textPrimary, 0.f, 0.5f);
 
         ColumnHit ch;
@@ -615,18 +616,18 @@ void PulseOverlay::rebuildColumns() {
             ch.nextX = x + m_colW - 12.f;
             ch.nextY = headerY + 1.f;
             if (pageRef < pageCount - 1) {
-                addLabel(colNode, ">", ch.nextX + 5.f, headerY + m_pal.headerH * 0.5f + 0.5f, 0.30f, m_pal.accent, 0.5f, 0.5f);
+                addLabel(colNode, ">", m_colW - 7.f, headerY + m_pal.headerH * 0.5f + 0.5f, 0.30f, m_pal.accent, 0.5f, 0.5f);
             }
             ch.hasPrev = pageRef > 0;
             ch.prevX = x + m_colW - 24.f;
             ch.prevY = headerY + 1.f;
             if (pageRef > 0) {
-                addLabel(colNode, "<", ch.prevX + 5.f, headerY + m_pal.headerH * 0.5f + 0.5f, 0.30f, m_pal.accent, 0.5f, 0.5f);
+                addLabel(colNode, "<", m_colW - 19.f, headerY + m_pal.headerH * 0.5f + 0.5f, 0.30f, m_pal.accent, 0.5f, 0.5f);
             }
-            addLabel(colNode, std::to_string(pageRef + 1) + "/" + std::to_string(pageCount), x + m_colW - 28.f,
+            addLabel(colNode, std::to_string(pageRef + 1) + "/" + std::to_string(pageCount), m_colW - 28.f,
                      headerY + m_pal.headerH * 0.5f + 0.5f, 0.25f, m_pal.textMuted, 1.f, 0.5f);
         } else {
-            addLabel(colNode, std::to_string(total), x + m_colW - 4.f, headerY + m_pal.headerH * 0.5f + 0.5f,
+            addLabel(colNode, std::to_string(total), m_colW - 4.f, headerY + m_pal.headerH * 0.5f + 0.5f,
                      0.25f, m_pal.textMuted, 1.f, 0.5f);
         }
         m_columns.push_back(ch);
@@ -644,12 +645,12 @@ void PulseOverlay::rebuildColumns() {
             ccColor4B rowBg;
             if (enabled) rowBg = rgba(m_pal.rowEnabled, 255);
             else rowBg = rgba((i & 1) ? m_pal.panelAlt : m_pal.panel, static_cast<GLubyte>(m_pal.panelOpacity));
-            addRect(colNode, x, rowY, m_colW, m_pal.rowH - 1.f, rowBg);
-            addRect(colNode, x, rowY, 1.5f, m_pal.rowH - 1.f, rgba(classColor(def.classification), 220));
+            addRect(colNode, 0.f, rowY, m_colW, m_pal.rowH - 1.f, rowBg);
+            addRect(colNode, 0.f, rowY, 1.5f, m_pal.rowH - 1.f, rgba(classColor(def.classification), 220));
 
             // Checkbox
             const float cbS = 7.f;
-            const float cbX = x + 5.f;
+            const float cbX = 5.f;
             const float cbY = rowY + (m_pal.rowH - 1.f - cbS) * 0.5f;
             addRect(colNode, cbX, cbY, cbS, cbS, rgba(enabled ? m_pal.accent : m_pal.track, 255));
             if (enabled) {
@@ -661,7 +662,7 @@ void PulseOverlay::rebuildColumns() {
             const float textX = cbX + cbS + 4.f;
             ccColor3B textColor = enabled ? m_pal.textPrimary : m_pal.textSecondary;
             if (state->favorite) textColor = m_pal.warning;
-            const float textW = m_colW - (textX - x) - (hasSettings ? 10.f : 4.f);
+            const float textW = m_colW - textX - (hasSettings ? 10.f : 4.f);
             const std::size_t maxChars = static_cast<std::size_t>(std::max(6.f, textW / 5.0f));
             addLabel(colNode, truncate(def.name, maxChars), textX, rowY + (m_pal.rowH - 1.f) * 0.5f + 0.5f,
                      0.30f, textColor, 0.f, 0.5f);
@@ -677,7 +678,7 @@ void PulseOverlay::rebuildColumns() {
             m_rows.push_back(rh);
 
             if (hasSettings) {
-                addLabel(colNode, ">", x + m_colW - 6.f, rowY + (m_pal.rowH - 1.f) * 0.5f + 0.5f,
+                addLabel(colNode, ">", m_colW - 6.f, rowY + (m_pal.rowH - 1.f) * 0.5f + 0.5f,
                          0.28f, m_pal.textMuted, 1.f, 0.5f);
             }
             y = rowY - 1.f;
@@ -1286,7 +1287,7 @@ void PulseOverlay::update(float dt) {
 
     if (m_toastLabel) {
         const std::string& toast = m_client->toastText();
-        if (m_client->toastRemaining() > 0.0 && !toast.empty()) {
+        if (m_client->toastRemaining() > 0.0 && !toast.empty() && !m_panelOpen) {
             m_toastLabel->setString(toast.c_str());
             m_toastLabel->setPosition({m_winW * 0.5f, m_winH - 46.f});
             m_toastLabel->setVisible(true);
