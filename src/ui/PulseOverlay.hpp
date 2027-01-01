@@ -182,7 +182,6 @@ private:
     float m_colW = 104.f;
     float m_colGap = 4.f;
     int m_maxCols = 5;
-    float m_barH = 22.f;
     float m_topBarH = 28.f;
     float m_bottomBarH = 20.f;
     float m_panelX = 6.f, m_panelY = 22.f, m_panelW = 557.f, m_panelH = 264.f;
