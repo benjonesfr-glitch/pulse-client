@@ -322,7 +322,9 @@ void PulseOverlay::layoutForWindow() {
     m_colW = std::floor((usableW - m_colGap * static_cast<float>(cols - 1)) / static_cast<float>(cols));
     if (m_colW < 72.f) m_colW = 72.f;
 
-    const float colAreaH = m_panelH - 12.f;
+    // Reserve the footer strip (17pt) plus margins below the last row so
+    // column rows never bleed over the footer text.
+    const float colAreaH = m_panelH - 26.f;
     m_rowsPerCol = std::floor((colAreaH - m_pal.headerH) / m_pal.rowH);
     if (m_rowsPerCol < 1.f) m_rowsPerCol = 1.f;
     m_maxCols = cols;
@@ -513,20 +515,36 @@ void PulseOverlay::rebuildChrome() {
     };
     rightBtn(ActClose, 0, "X", 16.f);
     rightBtn(ActWsNext, 0, ">", 14.f);
-    const std::string wsText = std::to_string(m_workspace + 1) + "/" + std::to_string(m_workspaceCount);
+    const std::string wsText = "WS " + std::to_string(m_workspace + 1) + "/" + std::to_string(m_workspaceCount);
     addLabel(m_barContent, wsText, right - 14.f, btnY + btnH * 0.5f + 0.5f, 0.30f, m_pal.textSecondary, 0.5f, 0.5f);
     right -= 28.f;
     rightBtn(ActWsPrev, 0, "<", 14.f);
 
     // ---- footer ----
-    std::string footer = m_client->lastStatus();
+    std::string footer;
     if (!m_selectedModule.empty()) {
         if (const ModuleState* state = m_client->modules().find(m_selectedModule)) {
             footer = state->def.name + " - " + state->def.description;
         }
     }
+    if (footer.empty()) {
+        // Tell the player what this workspace holds and that more pages exist
+        // so hidden columns never read as missing modules.
+        footer = "WS " + std::to_string(m_workspace + 1) + "/" + std::to_string(m_workspaceCount);
+        const int totalModules = static_cast<int>(m_client->modules().all().size());
+        footer += "  (" + std::to_string(totalModules) + " modules, " + std::to_string(m_workspaceCount) +
+                  " workspaces): ";
+        if (m_workspace >= 0 && m_workspace < static_cast<int>(m_workspaces.size())) {
+            bool first = true;
+            for (Category cat : m_workspaces[static_cast<std::size_t>(m_workspace)]) {
+                if (!first) footer += ", ";
+                first = false;
+                footer += categoryName(cat);
+            }
+        }
+    }
     if (footer.empty()) footer = "Ready";
-    addLabel(m_chromeRoot, truncate(footer, 78), m_panelX + 8.f, m_panelY + 9.5f, 0.29f, m_pal.textSecondary, 0.f, 0.5f);
+    addLabel(m_chromeRoot, truncate(footer, 92), m_panelX + 8.f, m_panelY + 9.5f, 0.29f, m_pal.textSecondary, 0.f, 0.5f);
 
     const float resetW = 58.f;
     addChromeButton(m_chromeRoot, ActResetLayout, 0, m_panelX + m_panelW - resetW - 4.f, m_panelY + 3.f, resetW,
