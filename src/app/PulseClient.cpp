@@ -333,20 +333,8 @@ void PulseClient::onModuleChanged(std::string_view id) {
         setStatus("Assisted run latched (" + std::string(classificationName(state->def.classification)) + ")");
     }
 
-    if (id == "replay.auto-record") {
-        if (state->enabled && m_attemptActive && !m_recording) beginRecording();
-        if (!state->enabled && m_recording) {
-            saveReplayIfRecording(false);
-            m_recording = false;
-        }
-    } else if (id == "replay.playback") {
-        if (state->enabled) {
-            setStatus("Replay playback armed");
-        } else {
-            stopPlayback();
-            setStatus("Replay playback off");
-        }
-    }
+    // Replay recording and playback are owned by ReplayRuntime so the legacy
+    // PulseClient pipeline cannot double-record or steal injected input.
 
     refreshSettingsCache();
     save();
@@ -374,17 +362,9 @@ void PulseClient::refreshSettingsCache() {
 bool PulseClient::filterGameplayInput(bool down, int gdButton, bool isPlayer1) {
     if (m_injectingInput) return false; // synthetic playback input is always passed through
     if (!m_attemptActive) return false;
-    if (m_playbackActive && m_blockPlaybackInput) return true;
+    // ReplayRuntime owns playback input blocking and recording.
+    (void)isPlayer1;
 
-    if (m_modules.isEnabled("replay.auto-record")) {
-        auto button = replayButtonForGdButton(gdButton);
-        if (button) {
-            const std::uint8_t player = isPlayer1 ? 1 : 2;
-            OperationResult result = down ? m_recorder.recordPress(m_currentTick, player, *button)
-                                          : m_recorder.recordRelease(m_currentTick, player, *button);
-            (void)result;
-        }
-    }
     if (down && gdButton != 0) {
         m_pressTimes.push_back(m_attemptElapsed);
         ++m_stats.levelInputs;
@@ -594,31 +574,7 @@ void PulseClient::onAttemptStart(PlayLayer* layer) {
     updateLevelDrawNodes(layer);
     drawMarkers();
 
-    if (m_modules.isEnabled("replay.auto-record")) {
-        beginRecording();
-    }
-
-    stopPlayback();
-    if (m_modules.isEnabled("replay.playback")) {
-        if (auto replay = findLatestReplayForLevel()) {
-            auto loaded = m_playback.load(*replay);
-            if (loaded.ok) {
-                m_playback.seek(0);
-                m_playbackLoadedForAttempt = true;
-                m_playbackActive = true;
-                // Events exactly at tick 0 were already applied by seek(0); replay them
-                // into the game and continue with advanceTo() for later ticks.
-                for (const auto& event : replay->events) {
-                    if (event.tick != 0) break;
-                    const int gdButton = gdButtonForReplayButton(event.button);
-                    if (gdButton != 0) injectInput(layer, event.down, gdButton, event.player == 1);
-                }
-                setStatus("Playback: " + std::to_string(replay->events.size()) + " events");
-            }
-        } else {
-            setStatus("Playback armed: no replay for this level yet");
-        }
-    }
+    // ReplayRuntime owns recording and playback lifecycle.
 }
 
 void PulseClient::updateLevelDrawNodes(PlayLayer* layer) {
@@ -849,7 +805,7 @@ void PulseClient::onAttemptTick(PlayLayer* layer, float dt) {
             const double percent = currentPercent(layer, layer->m_player1);
             if (percent > m_lastPercent) m_lastPercent = percent;
         }
-        processPlayback(layer);
+        // ReplayRuntime owns playback event injection.
     }
 
     if (m_retryDelayRemaining > 0.0) {
