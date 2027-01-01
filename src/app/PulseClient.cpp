@@ -153,9 +153,24 @@ void PulseClient::initialize() {
         onKeyPress(static_cast<int>(data.key), static_cast<std::uint8_t>(data.modifiers), release, repeat);
     });
 
+    m_mouseListener = MouseInputEvent().listen([this](MouseInputData& data) {
+        if (!m_panelOpen) return;
+        if (auto* overlay = PulseOverlay::shared()) {
+            overlay->handleMouseButton(static_cast<int>(data.button),
+                                       data.action == MouseInputData::Action::Press,
+                                       static_cast<std::uint8_t>(data.modifiers));
+        }
+    });
+    m_scrollListener = ScrollWheelEvent().listen([this](double, double yoff) {
+        if (!m_panelOpen) return;
+        if (auto* overlay = PulseOverlay::shared()) overlay->handleScroll(yoff);
+    });
+
     refreshSettingsCache();
     m_lastTickWall = std::chrono::steady_clock::now();
-    setStatus("PULSE ready");
+    m_lastStatus = "PULSE ready";
+    m_toastText.clear();
+    m_toastRemaining = 0.0;
     log::info("PULSE Client {} initialized ({} modules, save dir {})", kClientVersion, m_modules.order().size(), m_dataDir.string());
 }
 
@@ -204,7 +219,7 @@ void PulseClient::setStatus(std::string text) {
     m_lastStatus = std::move(text);
     if (m_modules.isEnabled("general.notifications")) {
         m_toastText = m_lastStatus;
-        m_toastRemaining = 3.0;
+        m_toastRemaining = 2.5;
     }
 }
 
@@ -263,11 +278,21 @@ void PulseClient::onKeyPress(int keyCode, std::uint8_t modifiers, bool release, 
         togglePanel();
         return;
     }
-    if (keyCode == 0x1B && m_panelOpen) { // Escape closes the panel
-        setPanelOpen(false);
+    auto* overlay = PulseOverlay::shared();
+    if (m_panelOpen) {
+        if (overlay && overlay->handleKey(keyCode, modifiers)) return;
+        if (keyCode == 0x1B) { // Escape closes the panel after popovers/search released it
+            setPanelOpen(false);
+            return;
+        }
         return;
     }
-    if (m_panelOpen) return; // typing in search / navigating the panel
+    if ((modifiers & 2) && keyCode == 0x50) { // CTRL+P focuses the search field
+        if (overlay) overlay->openPalette();
+        else togglePanel();
+        return;
+    }
+    if (overlay && overlay->handleHotkey(keyCode, modifiers)) return;
 
     KeyChord chord;
     chord.key = keyNameFromCode(keyCode);
@@ -942,6 +967,19 @@ void PulseClient::cycleTheme(int direction) {
     save();
     if (auto* overlay = PulseOverlay::shared()) overlay->applyTheme();
     setStatus("Theme: " + std::string(presets[static_cast<std::size_t>(index)].name));
+}
+
+void PulseClient::selectTheme(std::string_view idOrName) {
+    const auto& presets = ThemeLibrary::presets();
+    for (const Theme& theme : presets) {
+        if (theme.id == idOrName || theme.name == idOrName) {
+            m_themeName = theme.id;
+            save();
+            if (auto* overlay = PulseOverlay::shared()) overlay->applyTheme();
+            setStatus("Theme: " + std::string(theme.name));
+            return;
+        }
+    }
 }
 
 void PulseClient::accentColor(int& r, int& g, int& b) const {

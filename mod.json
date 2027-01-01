@@ -21,6 +21,8 @@
 	"resources": {
 		"files": [
 			"resources/logo.png",
+			"resources/fonts/*.fnt",
+			"resources/fonts/*.png",
 			"resources/themes/*.json",
 			"resources/packs/default/click-pack.json"
 		]

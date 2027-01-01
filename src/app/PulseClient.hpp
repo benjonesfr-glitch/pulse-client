@@ -109,6 +109,7 @@ public:
     const std::string& themeName() const { return m_themeName; }
     const struct Theme* activeTheme() const;
     void cycleTheme(int direction = 1);
+    void selectTheme(std::string_view idOrName);
     void accentColor(int& r, int& g, int& b) const;
 
     PulseClient(const PulseClient&) = delete;
@@ -150,6 +151,7 @@ private:
     bool m_initialized = false;
     geode::ListenerHandle m_keyListener;
     geode::ListenerHandle m_mouseListener;
+    geode::ListenerHandle m_scrollListener;
 
     // Level state
     PlayLayer* m_activePlayLayer = nullptr;

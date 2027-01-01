@@ -4,7 +4,11 @@
 
 #include "core/Modules.hpp"
 #include "core/Types.hpp"
+#include "systems/Theme.hpp"
+#include "ui/design/Metrics.hpp"
+#include "ui/design/Palette.hpp"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -13,18 +17,15 @@ namespace pulse {
 
 class PulseClient;
 
-// PULSE control surface (TAB): a dimmed playfield with compact floating
-// category columns, live search, per-module settings popovers, favorites and
-// workspace paging. One process-lifetime instance is re-parented onto each
-// running scene so state survives level transitions.
-class PulseOverlay : public cocos2d::CCLayer, public TextInputDelegate {
+// PULSE control surface (TAB): floating charcoal category panels laid out in a
+// dense masonry column grid, with compact rows, per-module popovers, search,
+// favorites, profiles, themes and persisted layout. Visual metrics live in
+// design::Metrics (physical px converted through the live framebuffer ratio).
+class PulseOverlay : public cocos2d::CCLayer {
 public:
     static PulseOverlay* shared();
-
-    void onAttachedToScene();
-    void setPanelVisible(bool open);
-    void applyTheme();
-    void markDirty();
+    PulseOverlay();
+    ~PulseOverlay() override;
 
     bool init() override;
     void update(float dt) override;
@@ -34,211 +35,296 @@ public:
     void ccTouchEnded(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
     void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
 
-    void textChanged(CCTextInputNode* node) override;
-    void textInputClosed(CCTextInputNode* node) override;
-    void textInputReturn(CCTextInputNode* node) override;
+    void onAttachedToScene();
+    void setPanelVisible(bool open);
+    void applyTheme();
+    void markDirty();
+    bool isOpen() const;
+    void openPalette();
 
-    PulseOverlay();
-    ~PulseOverlay() override;
+    // Forwarded from PulseClient global input listeners.
+    bool handleKey(int keyCode, std::uint8_t modifiers);
+    bool handleHotkey(int keyCode, std::uint8_t modifiers);
+    void handleMouseButton(int button, bool press, std::uint8_t modifiers);
+    void handleScroll(double yoff);
 
 private:
-    struct Palette {
-        cocos2d::ccColor3B panel{23, 23, 27};
-        cocos2d::ccColor3B panelAlt{25, 25, 30};
-        cocos2d::ccColor3B border{48, 48, 55};
-        cocos2d::ccColor3B header{130, 86, 237};
-        cocos2d::ccColor3B headerHover{147, 106, 255};
-        cocos2d::ccColor3B rowHover{41, 41, 49};
-        cocos2d::ccColor3B rowEnabled{48, 38, 68};
-        cocos2d::ccColor3B textPrimary{238, 238, 242};
-        cocos2d::ccColor3B textSecondary{160, 160, 174};
-        cocos2d::ccColor3B textMuted{112, 112, 124};
-        cocos2d::ccColor3B accent{153, 111, 255};
-        cocos2d::ccColor3B track{57, 57, 64};
-        cocos2d::ccColor3B success{103, 217, 155};
-        cocos2d::ccColor3B warning{244, 184, 96};
-        cocos2d::ccColor3B error{255, 98, 125};
-        cocos2d::ccColor3B dim{5, 5, 8};
-        int panelOpacity = 247;
-        int dimOpacity = 82;
-        float rowH = 15.f;
-        float headerH = 15.f;
+    enum class PopKind { None, Module, Category, Themes, Profiles, Settings };
+
+    enum class BaseKind {
+        None,
+        PanelHeader,
+        ModuleRow,
+        ModuleArrow,
+        PulseSearch,
+        PulseFav,
+        PulseActive,
+        PulseProfiles,
+        PulseTheme,
+        PulseScale,
+        PulseSettings,
+        PulseReset,
     };
 
-    struct ColumnHit {
-        int key = 0;
-        Category category = Category::General;
-        std::string title;
-        float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
-        float headerY = 0.f;
-        int page = 0, pageCount = 1, totalRows = 0;
-        bool collapsed = false;
-        float prevX = 0.f, prevY = 0.f, nextX = 0.f, nextY = 0.f, nextSize = 0.f;
-        bool hasPrev = false, hasNext = false;
+    enum class OverAction {
+        None,
+        ToggleModule,
+        OpenModule,
+        SettingBool,
+        SettingSlider,
+        SettingValue,
+        SettingChoice,
+        SettingKeybind,
+        ModuleKeybind,
+        ResetSettings,
+        CatEnableAll,
+        CatDisableAll,
+        CatReset,
+        CollapsePanel,
+        Theme,
+        Profile,
+        SaveProfile,
+        Notifications,
+        DimSlider,
     };
 
-    struct RowHit {
+    struct BaseHit {
+        BaseKind kind = BaseKind::None;
         std::string id;
         float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
-        bool hasSettings = false;
-        float arrowX = 0.f;
     };
 
-    struct ButtonHit {
-        int action = 0;
+    struct OverHit {
+        OverAction action = OverAction::None;
+        std::string id;
+        std::string key;
+        float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
         int aux = 0;
+    };
+
+    struct Placement {
+        int col = 0;
+        int order = 0;
+    };
+
+    struct PanelGeom {
+        std::string key;
+        std::string title;
+        Category category = Category::General;
+        bool collapsed = false;
+        int col = 0;
         float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
     };
 
-    struct PopSlot {
-        int action = 0;
-        int settingIndex = -1;
-        float x = 0.f, y = 0.f, w = 0.f, h = 0.f;
+    struct PanelSpec {
+        std::string key;
+        std::string title;
+        Category category = Category::General;
+        std::vector<const ModuleState*> rows;
+        float h = 0.f;
+        float baseY = 0.f;
+        int col = 0;
     };
 
-    enum ActionCode : int {
-        ActNone = 0,
-        ActBrand,
-        ActClose,
-        ActTheme,
-        ActWsPrev,
-        ActWsNext,
-        ActResetLayout,
-        ActFavFilter,
-        ActActiveFilter,
-        ActSearchClear,
-        ActColPrev,
-        ActColNext,
-        ActColCollapse,
-        ActRowArrow,
-        ActPopClose,
-        ActPopFavorite,
-        ActPopReset,
-        ActPopSettingDec,
-        ActPopSettingInc,
-        ActPopToggle,
-        ActPopPagePrev,
-        ActPopPageNext,
-    };
-
-    struct PendingAction {
-        int action = 0;
-        std::string id;
-        int index = -1;
-    };
-
-    void initNodes();
-    void refreshPalette();
-    void buildWorkspaces();
-    void rebuildChrome();
-    void rebuildColumns();
-    void rebuildPopover();
-    void layoutForWindow();
-
-    void addLabel(cocos2d::CCNode* parent, const std::string& text, float x, float y, float scale,
-                  cocos2d::ccColor3B color, float anchorX = 0.f, float anchorY = 0.5f);
-    void addRect(cocos2d::CCNode* parent, float x, float y, float w, float h, cocos2d::ccColor4B color);
-    void addChromeButton(cocos2d::CCNode* parent, int action, int aux, float x, float y, float w, float h,
-                         const std::string& text, cocos2d::ccColor4B bg, cocos2d::ccColor3B fg, float scale);
-    bool hitRect(float x, float y, float w, float h, const cocos2d::CCPoint& p) const;
-    static const char* classGlyph(Classification c);
-    static cocos2d::ccColor3B classColor(Classification c);
-    std::string settingDisplay(const SettingDef& def, const SettingValue& value) const;
-
-    void toggleModule(const std::string& id);
-    void openPopover(const std::string& id, float anchorX, float rowY);
+    // Lifecycle / layout
+    void refreshEnvironment();
+    void calibrateFonts();
+    void loadUiState();
+    void saveUiState();
+    void ensurePlacements();
+    void resetLayoutToDefault();
+    float pulsePanelHeight() const;
+    std::vector<const ModuleState*> visibleRowsFor(Category category, const std::vector<std::string>& tokens) const;
+    void rebuildBase();
+    void rebuildOver();
+    void redrawHover();
+    void updateDragGhost();
+    void placePopover(float anchorX, float anchorY, float anchorW, float anchorH, float popW, float popH);
     void closePopover();
-    void adjustSetting(const std::string& id, int settingIndex, int direction);
+    void openModulePopover(const std::string& id, float anchorX, float anchorY, float anchorW, float anchorH);
+    void openCategoryPopover(const std::string& key, float anchorX, float anchorY, float anchorW, float anchorH);
+    void openKindPopover(PopKind kind, float anchorX, float anchorY, float anchorW, float anchorH);
+
+    // Data
+    std::vector<const ModuleState*> childrenOf(const std::string& parentId) const;
+    bool moduleMatches(const ModuleState* state, const std::vector<std::string>& tokens) const;
+    bool hasEnabledChild(const ModuleState* parent) const;
+    bool hasPopover(const ModuleState* state) const;
+    std::string rowValueText(const ModuleState* state) const;
+    std::string formatSetting(const SettingDef& def, const SettingValue& value) const;
+    double scalarValue(const SettingDef& def, const SettingValue& value) const;
+    double snapScalar(const SettingDef& def, double scalar) const;
+    SettingValue valueFromScalar(const SettingDef& def, double scalar) const;
+    float fractionForScalar(const SettingDef& def, double scalar) const;
+    std::string moduleHotkey(const std::string& id) const;
+    void setModuleHotkey(const std::string& id, const std::string& binding);
+    bool bindingMatches(const std::string& binding, int keyCode, std::uint8_t modifiers) const;
+    std::string bindingFromKey(int keyCode, std::uint8_t modifiers) const;
+    std::string keyName(int keyCode) const;
+
+    // Rendering helpers (physical pixels, origin top-left)
+    cocos2d::ccColor4F cc(const design::Color& c) const;
+    cocos2d::CCPoint pt(float xPx, float yPx) const;
+    void drawRoundRectPx(cocos2d::CCDrawNode* node, float x, float y, float w, float hPx, float radiusPx,
+                         const design::Color& fill, float borderPx = 0.f, const design::Color* border = nullptr);
+    void drawLinePx(cocos2d::CCDrawNode* node, float x1, float y1, float x2, float y2, float thickPx,
+                    const design::Color& color);
+    void drawTriPx(cocos2d::CCDrawNode* node, float cx, float cy, float sizePx, int dir,
+                   const design::Color& color);
+    void drawStarPx(cocos2d::CCDrawNode* node, float cx, float cy, float radiusPx, const design::Color& color);
+    void drawCheckbox(cocos2d::CCDrawNode* node, float x, float y, float sizePx, bool checked);
+    void drawSlider(cocos2d::CCDrawNode* node, float x, float y, float w, float hPx, float fraction);
+    void addLabel(cocos2d::CCNode* root, const std::string& text, bool medium, float fontPx, const design::Color& color,
+                  float xPx, float centerYPx, float anchorX = 0.f);
+    float textWidthPx(const std::string& text, bool medium, float fontPx) const;
+    std::string fitText(const std::string& text, bool medium, float fontPx, float maxWidthPx) const;
+    std::vector<std::string> wrapLines(const std::string& text, bool medium, float fontPx, float maxWidthPx,
+                                       int maxLines) const;
+    float pulseRowText(const std::string& text, bool medium, float fontPx, const design::Color& color, float xPx,
+                       float centerYPx, float maxW, float anchorX = 0.f);
+
+    // Panel / popover builders
+    float buildPulsePanel(float x, float y, float w);
+    void buildCategoryPanel(const PanelSpec& spec, float x, float y, float w, float viewTop, float viewBottom);
+    void buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* labels, float rowX, float rowY, float rowW,
+                        float rowHpx, const ModuleState* state);
+    void buildModulePopover(const std::string& id);
+    void buildCategoryPopover(const std::string& key, const std::string& title);
+    void buildThemesPopover();
+    void buildProfilesPopover();
+    void buildSettingsPopover();
+    void buildCaptureOverlay();
+    float modulePopoverHeight(const ModuleState* state) const;
+    float themesPopoverHeight() const;
+    float profilesPopoverHeight() const;
+    float settingsPopoverHeight() const;
+    float categoryPopoverHeight() const;
+    void addBaseHit(BaseKind kind, const std::string& id, float x, float y, float w, float h);
+    void addOverHit(OverAction action, const std::string& id, const std::string& key, float x, float y, float w,
+                    float hPx, int aux = 0);
+
+    // Input actions
+    const BaseHit* findBaseHit(float xPx, float yPx) const;
+    const OverHit* findOverHit(float xPx, float yPx) const;
+    void onBasePress(const BaseHit& hit);
+    void onOverPress(const OverHit& hit, bool rightButton);
+    void toggleModule(const std::string& id);
+    const SettingDef* findSetting(const std::string& id, const std::string& key) const;
+    void beginSliderDrag(const OverAction action, const std::string& id, const std::string& key, float trackX,
+                         float trackW);
+    void applySliderDrag(float xPx);
+    void finishSliderDrag();
+    void cycleChoice(const std::string& id, const std::string& key, int direction);
+    void commitNumericEdit();
     void cycleTheme(int direction);
-    void selectModule(const std::string& id);
-    void updateHud();
-    bool insidePanel(const cocos2d::CCPoint& p) const;
+    void dragPlacePanel(float xPx, float yPx);
+    bool toPxCoords(const cocos2d::CCPoint& local, float& outX, float& outY) const;
+    bool mousePx(float& outX, float& outY) const;
+    bool typeSearchChar(int keyCode);
 
     PulseClient* m_client = nullptr;
-    Palette m_pal;
+    design::Palette m_pal;
+    design::Metrics m_metrics;
 
-    cocos2d::CCNode* m_hudRoot = nullptr;
-    cocos2d::CCLabelBMFont* m_hudLabel = nullptr;
-    cocos2d::CCLayerColor* m_hudBg = nullptr;
+    // Persistent UI state (config ui.v3)
+    float m_uiScale = 1.f;
+    float m_dimPercent = 8.f;
+    std::map<std::string, Placement> m_placements;
+    std::map<std::string, bool> m_collapsed;
+    std::map<int, float> m_colScroll;
+    std::map<int, float> m_colMaxScroll;
+    std::map<std::string, std::string> m_moduleKeys;
+
+    // Scene nodes
+    cocos2d::CCLayerColor* m_dim = nullptr;
+    cocos2d::CCDrawNode* m_baseDraw = nullptr;
+    cocos2d::CCNode* m_baseLabels = nullptr;
+    cocos2d::CCDrawNode* m_hoverDraw = nullptr;
+    cocos2d::CCDrawNode* m_dragDraw = nullptr;
+    cocos2d::CCDrawNode* m_overDraw = nullptr;
+    cocos2d::CCNode* m_overLabels = nullptr;
+    cocos2d::CCDrawNode* m_toastDraw = nullptr;
     cocos2d::CCLabelBMFont* m_toastLabel = nullptr;
 
-    cocos2d::CCNode* m_panelRoot = nullptr;
-    cocos2d::CCLayerColor* m_dim = nullptr;
-    cocos2d::CCLayerColor* m_panelBorder = nullptr;
-    cocos2d::CCLayerColor* m_panelBg = nullptr;
-    cocos2d::CCLayerColor* m_panelLine = nullptr;
-    cocos2d::CCNode* m_chromeRoot = nullptr;
-    cocos2d::CCNode* m_columnsRoot = nullptr;
-    cocos2d::CCNode* m_popoverRoot = nullptr;
-    cocos2d::CCNode* m_barRoot = nullptr;
-    cocos2d::CCNode* m_barContent = nullptr;
-    cocos2d::CCLayerColor* m_barBg = nullptr;
-    cocos2d::CCLayerColor* m_barLine = nullptr;
-    cocos2d::CCLayerColor* m_searchBg = nullptr;
-    cocos2d::CCLayerColor* m_footerBg = nullptr;
-    CCTextInputNode* m_searchInput = nullptr;
+    // Font calibration
+    float m_ptPerNativeRegular = 1.f;
+    float m_ptPerNativeMedium = 1.f;
+    bool m_fontsCalibrated = false;
+    float m_lastWinW = 0.f;
+    float m_lastWinH = 0.f;
+    float m_lastPpp = 0.f;
+    float m_lastUiScale = 0.f;
+    float m_pulseH = 0.f;
 
-    // Geometry (points)
-    float m_winW = 569.f;
-    float m_winH = 320.f;
-    float m_colW = 104.f;
-    float m_colGap = 4.f;
-    int m_maxCols = 5;
-    float m_topBarH = 28.f;
-    float m_bottomBarH = 20.f;
-    float m_panelX = 6.f, m_panelY = 22.f, m_panelW = 557.f, m_panelH = 264.f;
-    float m_barX = 6.f, m_barY = 292.f, m_barW = 557.f, m_barH = 22.f;
-    float m_rowsPerCol = 15.f;
+    // State flags
+    bool m_open = false;
+    bool m_uiLoaded = false;
+    bool m_baseDirty = true;
+    bool m_overDirty = true;
+    bool m_placementsDirty = false;
 
-    // State
-    bool m_panelOpen = false;
-    bool m_closing = false;
-    bool m_layoutDirty = true;
-    bool m_chromeDirty = true;
-    bool m_contentDirty = true;
-    bool m_popoverDirty = false;
+    // Hits for current frame
+    std::vector<BaseHit> m_baseHits;
+    std::vector<OverHit> m_overHits;
+    std::vector<PanelGeom> m_panelGeoms;
+    std::map<std::string, std::vector<const ModuleState*>> m_children;
+
+    // Hover indexes (-1 = none)
+    int m_hoverBase = -1;
+    int m_hoverOver = -1;
+    float m_mouseX = -1.f, m_mouseY = -1.f;
+    bool m_mouseValid = false;
+
+    // Filters and search
+    bool m_searchFocused = false;
+    std::string m_searchQuery;
     bool m_favFilter = false;
     bool m_activeFilter = false;
-    int m_workspace = 0;
-    int m_workspaceCount = 1;
-    std::string m_searchQuery;
-    std::string m_selectedModule;
-    std::map<Category, bool> m_collapsed;
-    std::map<Category, int> m_catPage;
 
-    std::vector<std::vector<Category>> m_workspaces;
-    std::vector<ColumnHit> m_columns;
-    std::vector<RowHit> m_rows;
-    std::vector<ButtonHit> m_buttons;
-    std::vector<cocos2d::CCNode*> m_colNodes;
+    // Popovers / capture / edit
+    PopKind m_popKind = PopKind::None;
+    std::string m_popId;
+    std::string m_popTitle;
+    float m_popX = 0.f, m_popY = 0.f, m_popW = 0.f, m_popH = 0.f;
+    float m_anchorX = 0.f, m_anchorY = 0.f, m_anchorW = 0.f, m_anchorH = 0.f;
+    bool m_editActive = false;
+    std::string m_editModule;
+    std::string m_editKey;
+    std::string m_editBuffer;
+    std::string m_captureModule;
+    std::string m_captureKey;
 
-    // Popover
-    bool m_popoverOpen = false;
-    std::string m_popoverModule;
-    int m_popSettingPage = 0;
-    float m_popX = 0.f, m_popY = 0.f, m_popW = 190.f, m_popH = 60.f;
-    std::vector<PopSlot> m_popSlots;
-
-    // Touch routing
-    enum class TouchMode { None, ColumnHeader, Row, Arrow, Button, Popover, SearchArea, PanelBg };
-    TouchMode m_touchMode = TouchMode::None;
-    PendingAction m_touchAction;
-    Category m_dragCategory = Category::General;
-    cocos2d::CCPoint m_touchStart{0.f, 0.f};
-    cocos2d::CCPoint m_touchLast{0.f, 0.f};
-    float m_colDragOffsetX = 0.f;
-    int m_dragColNode = -1;
+    // Drag state
+    enum class DragMode { None, PanelHeader, Slider };
+    DragMode m_dragMode = DragMode::None;
+    std::string m_dragPanelKey;
+    std::string m_dragPanelTitle;
+    float m_dragPanelH = 0.f;
     bool m_dragMoved = false;
-    float m_popAnchorX = 0.f, m_popAnchorY = 0.f;
+    float m_dragMouseX = 0.f, m_dragMouseY = 0.f;
+    float m_pressX = 0.f, m_pressY = 0.f;
+    // Slider drag
+    OverAction m_sliderAction = OverAction::None; // SettingSlider, PulseScale (as None+dragKey "__scale"), DimSlider
+    std::string m_sliderModule;
+    std::string m_sliderKey;
+    float m_sliderTrackX = 0.f;
+    float m_sliderTrackW = 1.f;
+    float m_sliderMin = 0.f;
+    float m_sliderMax = 1.f;
+    float m_sliderStep = 0.f;
+    // Live slider preview shown in the row / popover until release.
+    bool m_previewActive = false;
+    std::string m_previewModule;
+    std::string m_previewKey;
+    double m_previewScalar = 0.0;
 
-    // Animation
-    float m_anim = 1.f; // 0 closed, 1 open
-    float m_animSpeed = 1.f;
+    // Touch bookkeeping
+    bool m_touchActive = false;
+    bool m_touchMoved = false;
 
-    // Misc
-    double m_hudTimer = 0.0;
-    std::string m_lastToast;
-    float m_lastWinW = 0.f, m_lastWinH = 0.f;
+    // Toast
+    std::string m_toastCachedText;
+    float m_toastCachedAlpha = -1.f;
 };
 
 } // namespace pulse
