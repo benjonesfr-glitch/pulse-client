@@ -302,7 +302,11 @@ void PulseOverlay::setPanelVisible(bool open) {
         m_categoryIndex = 0;
     } else if (!open) {
         if (m_searchInput) {
-            m_searchInput->closeActiveInput();
+            // CCTextInputNode::closeActiveInput is declared inline-only in the
+            // 2.2091 bindings (no exported symbol), so deactivate via the
+            // virtual click handler instead.
+            m_searchInput->onClickTrackNode(false);
+            m_searchInput->setDelegate(nullptr);
             m_searchInput = nullptr;
         }
     }
@@ -385,7 +389,8 @@ void PulseOverlay::buildChrome() {
     m_chromeDirty = false;
 
     if (m_searchInput) {
-        m_searchInput->closeActiveInput();
+        m_searchInput->onClickTrackNode(false);
+        m_searchInput->setDelegate(nullptr);
         m_searchInput = nullptr;
     }
     m_chrome->removeAllChildren();
