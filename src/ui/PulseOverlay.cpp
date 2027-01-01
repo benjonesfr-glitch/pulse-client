@@ -338,7 +338,12 @@ void PulseOverlay::update(float dt) {
         if (win.width != m_winWidth || win.height != m_winHeight) {
             m_winWidth = win.width;
             m_winHeight = win.height;
-            if (m_panelOpen) setPanelVisible(true);
+            if (m_panelOpen && m_panelRoot) {
+                // setPanelVisible(true) early-returns while the panel is already
+                // visible, so cycle visibility to recompute layout for the new size.
+                m_panelRoot->setVisible(false);
+                setPanelVisible(true);
+            }
         }
     }
 
