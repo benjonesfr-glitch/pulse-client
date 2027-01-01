@@ -1,0 +1,30 @@
+name: Build Geode Mod
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Windows x64 Geode package
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build with Geode SDK from mod.json
+        id: build
+        uses: geode-sdk/build-geode-mod@dce36b35e1c3d9d8af92347760b12eba3caf4004
+        with:
+          sdk: given
+          combine: true
+          build-config: RelWithDebInfo
+
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PULSE-v0.1.0-Windows
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
