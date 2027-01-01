@@ -18,8 +18,8 @@ dist/
 cpm-cache/
 compile_commands.json
 
-# Local runtime data
-runtime/
+# Local runtime data (root only; src/runtime is tracked source)
+/runtime/
 *.log
 *.tmp
 *.bak
