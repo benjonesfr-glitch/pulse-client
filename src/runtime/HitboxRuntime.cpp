@@ -116,10 +116,10 @@ float rectDistanceToRect(Rect const& a, Rect const& b, cocos2d::CCPoint* outPoin
             const float bottomPen = std::abs(ay0 - bBottom);
             const float topPen = std::abs(bTop - ay1);
             const float minimum = std::min({leftPen, rightPen, bottomPen, topPen});
-            if (minimum == leftPen) closest = {ax0, acy};
-            else if (minimum == rightPen) closest = {ax1, acy};
-            else if (minimum == bottomPen) closest = {acx, ay0};
-            else closest = {acx, ay1};
+            if (minimum == leftPen) closest.setPoint(ax0, acy);
+            else if (minimum == rightPen) closest.setPoint(ax1, acy);
+            else if (minimum == bottomPen) closest.setPoint(acx, ay0);
+            else closest.setPoint(acx, ay1);
         }
         *outPoint = closest;
         if (outNormal) {
@@ -127,9 +127,9 @@ float rectDistanceToRect(Rect const& a, Rect const& b, cocos2d::CCPoint* outPoin
             float ny = acy - closest.y;
             const float len = std::hypot(nx, ny);
             if (len > 0.0001f) {
-                *outNormal = {nx / len, ny / len};
+                *outNormal = cocos2d::CCPoint(nx / len, ny / len);
             } else {
-                *outNormal = {0.f, 1.f};
+                *outNormal = cocos2d::CCPoint(0.f, 1.f);
             }
         }
     }
@@ -1015,13 +1015,13 @@ void drawSlopeObject(Style const& st, GameObject* object, Rect const& r, float b
         const bool uphill = object->m_slopeUphill;
         cocos2d::CCPoint tri[3];
         if (uphill) {
-            tri[0] = {x0, y0};
-            tri[1] = {x1, y0};
-            tri[2] = {x1, y1};
+            tri[0].setPoint(x0, y0);
+            tri[1].setPoint(x1, y0);
+            tri[2].setPoint(x1, y1);
         } else {
-            tri[0] = {x0, y0};
-            tri[1] = {x1, y0};
-            tri[2] = {x0, y1};
+            tri[0].setPoint(x0, y0);
+            tri[1].setPoint(x1, y0);
+            tri[2].setPoint(x0, y1);
         }
         drawPolygonPoints(tri, 3, fill, st.outlineWidth, border);
         if (st.fillPattern && fillAllowed) {

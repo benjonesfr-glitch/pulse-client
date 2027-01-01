@@ -770,15 +770,15 @@ void drawRow(const std::string& id, const std::string& text, const RowStyle& sty
         anchor = anchorForIndex(style.anchorIdx);
         const float insetX = anchor.x <= 0.0f ? 8.0f : (anchor.x >= 1.0f ? -8.0f : 0.0f);
         const float insetY = anchor.y <= 0.0f ? 8.0f : (anchor.y >= 1.0f ? -8.0f : 0.0f);
-        pos = {winW * anchor.x + insetX + style.offX, winH * anchor.y + insetY + style.offY};
+        pos.setPoint(winW * anchor.x + insetX + style.offX, winH * anchor.y + insetY + style.offY);
     } else {
         const int k = std::clamp(style.corner, 0, 3);
         const bool right = (k == 1 || k == 3);
         const bool bottom = (k >= 2);
-        anchor = {right ? 1.0f : 0.0f, bottom ? 0.0f : 1.0f};
+        anchor.setPoint(right ? 1.0f : 0.0f, bottom ? 0.0f : 1.0f);
         const float x = right ? (winW - kRowMargin) : kRowMargin;
         const float y = g.cornerCursor[static_cast<std::size_t>(k)];
-        pos = {x, y};
+        pos.setPoint(x, y);
         if (bottom) g.cornerCursor[static_cast<std::size_t>(k)] = y + th + kRowGap;
         else g.cornerCursor[static_cast<std::size_t>(k)] = y - th - kRowGap;
     }
@@ -873,7 +873,7 @@ bool attachRoot(cocos2d::CCDirector* director, cocos2d::CCScene* scene) {
     const cocos2d::CCSize win = director->getWinSize();
     const float winW = std::max(240.0f, win.width);
     const float winH = std::max(160.0f, win.height);
-    g.win = {winW, winH};
+    g.win = cocos2d::CCSize(winW, winH);
     g.root->setContentSize(g.win);
     float parentScale = scene->getScale();
     if (scene->getParent()) parentScale *= scene->getParent()->getScale();
@@ -964,7 +964,7 @@ void resetLevelState(PlayLayer* layer, const std::string& key) {
     g.maxCpsLevelTime = 0;
     g.maxCpsAttemptTime = 0;
     g.hasPrevPos = false;
-    g.prevPos = {0.0f, 0.0f};
+    g.prevPos.setPoint(0.0f, 0.0f);
     g.prevPosSec = 0.0;
     g.velX = 0.0;
     g.velY = 0.0;
@@ -1450,7 +1450,7 @@ void buildMetrics(PlayLayer* layer, PulseClient& client, double nowSec, std::tim
     m.hasStartPos = layer->m_startPosObject != nullptr;
     if (m.hasStartPos) {
         const cocos2d::CCPoint sp = layer->m_startPosObject->getPosition();
-        m.startPos = {sp.x, sp.y};
+        m.startPos.setPoint(sp.x, sp.y);
     }
 
     m.checkpointCount = layer->m_checkpointArray ? static_cast<int>(layer->m_checkpointArray->count()) : 0;
