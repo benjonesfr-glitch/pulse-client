@@ -2,6 +2,8 @@
 
 #include "modules/ModuleCatalogSupport.hpp"
 
+#include "core/ModuleHierarchy.hpp"
+
 namespace pulse {
 
 void registerModuleCatalog(ModuleManager& modules) {
@@ -27,6 +29,7 @@ void registerModuleCatalog(ModuleManager& modules) {
     catalog::registerCatalogCreator(modules);
     catalog::registerCatalogSession(modules);
     catalog::registerCatalogUtilities(modules);
+    applyModuleHierarchy(modules);
 }
 
 } // namespace pulse

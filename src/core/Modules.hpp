@@ -68,6 +68,12 @@ struct ModuleDef {
     std::string defaultKeybind;
     std::string compatibilityWarning;
     std::vector<std::string> tags;
+    // Presentation hierarchy (filled by applyModuleHierarchy): when parentId is
+    // non-empty the module is a sub-toggle inside its parent's settings popover
+    // instead of a standalone row. valueKey names the setting summarised on the
+    // row; empty means automatic (single numeric setting).
+    std::string parentId;
+    std::string valueKey;
 };
 
 struct ModuleState {

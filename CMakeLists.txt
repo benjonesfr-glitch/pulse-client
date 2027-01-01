@@ -48,6 +48,7 @@ file(GLOB_RECURSE PULSE_GEODE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/hooks/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/runtime/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/panels/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*.cpp"
