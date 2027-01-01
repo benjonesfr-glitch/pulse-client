@@ -1,4 +1,4 @@
-#include "ui/PulseOverlay.hpp"
+﻿#include "ui/PulseOverlay.hpp"
 
 #include "app/PulseClient.hpp"
 
@@ -15,7 +15,7 @@ namespace {
 
 using cocos2d::CCLabelBMFont;
 using cocos2d::CCLayerColor;
-using cocos2d::CCMenuItemSpriteExtra;
+using ::CCMenuItemSpriteExtra;
 using cocos2d::CCMenu;
 using cocos2d::CCNode;
 using cocos2d::CCPoint;
@@ -438,7 +438,7 @@ void PulseOverlay::buildChrome() {
 
         const float searchW = std::min(160.f, m_panelWidth * 0.34f);
         const float searchX = m_panelWidth - 12.f - searchW;
-        m_searchInput = cocos2d::CCTextInputNode::create(searchW, 22.f, "Search modules...", "chatFont.fnt");
+        m_searchInput = CCTextInputNode::create(searchW, 22.f, "Search modules...", "chatFont.fnt");
         if (m_searchInput) {
             m_searchInput->setDelegate(this);
             m_searchInput->setMaxLabelLength(40);
@@ -997,18 +997,18 @@ void PulseOverlay::onResetDefaults(cocos2d::CCObject*) {
 // Text input
 // ---------------------------------------------------------------------------
 
-void PulseOverlay::textChanged(cocos2d::CCTextInputNode* node) {
+void PulseOverlay::textChanged(CCTextInputNode* node) {
     if (!node) return;
     m_searchQuery = node->getString();
     m_page = 0;
     m_contentDirty = true;
 }
 
-void PulseOverlay::textInputClosed(cocos2d::CCTextInputNode*) {
+void PulseOverlay::textInputClosed(CCTextInputNode*) {
     m_searchInput = nullptr;
 }
 
-void PulseOverlay::textInputReturn(cocos2d::CCTextInputNode*) {
+void PulseOverlay::textInputReturn(CCTextInputNode*) {
     // Search applies live; Return just dismisses nothing and keeps the list.
 }
 

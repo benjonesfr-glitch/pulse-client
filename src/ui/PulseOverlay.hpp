@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include <Geode/Geode.hpp>
 
@@ -13,7 +13,7 @@ class PulseClient;
 // control panel (module list, per-module settings, session statistics).
 // One instance lives for the process lifetime and is re-parented onto each new
 // running scene so state survives level transitions.
-class PulseOverlay : public cocos2d::CCLayer, public cocos2d::TextInputDelegate {
+class PulseOverlay : public cocos2d::CCLayer, public TextInputDelegate {
 public:
     static PulseOverlay* shared();
 
@@ -32,9 +32,9 @@ public:
     void ccTouchCancelled(cocos2d::CCTouch* touch, cocos2d::CCEvent* event) override;
 
     // TextInputDelegate
-    void textChanged(cocos2d::CCTextInputNode* node) override;
-    void textInputClosed(cocos2d::CCTextInputNode* node) override;
-    void textInputReturn(cocos2d::CCTextInputNode* node) override;
+    void textChanged(CCTextInputNode* node) override;
+    void textInputClosed(CCTextInputNode* node) override;
+    void textInputReturn(CCTextInputNode* node) override;
 
     PulseOverlay();
     ~PulseOverlay() override;
@@ -55,11 +55,11 @@ private:
     void closeSettings();
 
     cocos2d::CCLabelBMFont* makeLabel(const char* text, const char* font, float scale);
-    cocos2d::CCMenuItemSpriteExtra* makeTextButton(cocos2d::CCMenu* menu, const std::string& text,
+    CCMenuItemSpriteExtra* makeTextButton(cocos2d::CCMenu* menu, const std::string& text,
                                                    cocos2d::SEL_MenuHandler handler, int tag,
                                                    cocos2d::CCPoint position, float scale,
                                                    cocos2d::ccColor3B color);
-    cocos2d::CCMenuItemSpriteExtra* makeSmallButton(cocos2d::CCMenu* menu, const std::string& text,
+    CCMenuItemSpriteExtra* makeSmallButton(cocos2d::CCMenu* menu, const std::string& text,
                                                     cocos2d::SEL_MenuHandler handler, int tag,
                                                     cocos2d::CCPoint position, float scale,
                                                     cocos2d::ccColor3B color);
@@ -94,7 +94,7 @@ private:
     cocos2d::CCLabelBMFont* m_categoryLabel = nullptr;
     cocos2d::CCLabelBMFont* m_statusLabel = nullptr;
     cocos2d::CCLabelBMFont* m_pageLabel = nullptr;
-    cocos2d::CCTextInputNode* m_searchInput = nullptr;
+    CCTextInputNode* m_searchInput = nullptr;
 
     // Layout
     cocos2d::CCPoint m_panelOrigin{0.f, 0.f};

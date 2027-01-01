@@ -601,7 +601,8 @@ void PulseClient::drawMarkers() {
         cocos2d::ccColor4F dot{1.0f, 0.25f, 0.3f, 0.85f};
         m_markerDraw->drawDot(marker.position, 7.0f, dot);
         cocos2d::ccColor4F ring{1.0f, 0.85f, 0.85f, 0.95f};
-        m_markerDraw->drawCircle(marker.position, 9.0f, 0.0f, ring, 1.5f, 16);
+        cocos2d::ccColor4F empty{0.0f, 0.0f, 0.0f, 0.0f};
+        m_markerDraw->drawCircle(marker.position, 9.0f, empty, 1.5f, ring, 16);
     }
 }
 
@@ -670,7 +671,7 @@ void PulseClient::onAttemptTick(PlayLayer* layer, float dt) {
         m_attemptElapsed += static_cast<double>(dt);
         m_stats.sessionSeconds += static_cast<double>(dt);
         m_stats.levelSeconds += static_cast<double>(dt);
-        m_currentTick = static_cast<std::uint32_t>(std::max(0.0, std::llround(m_attemptElapsed * kSimulationTickHz)));
+        m_currentTick = static_cast<std::uint32_t>(std::max<long long>(0, std::llround(m_attemptElapsed * kSimulationTickHz)));
         m_stats.currentTick = m_currentTick;
 
         if (m_recording) m_stats.replayEvents = static_cast<int>(m_recorder.eventCount());

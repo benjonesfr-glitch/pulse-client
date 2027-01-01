@@ -91,7 +91,7 @@ class $modify(PulsePauseLayer, PauseLayer) {
         auto winSize = cocos2d::CCDirector::sharedDirector()->getWinSize();
         auto* label = cocos2d::CCLabelBMFont::create("PULSE", "goldFont.fnt");
         label->setScale(0.55f);
-        auto* item = cocos2d::CCMenuItemSpriteExtra::create(label, this, menu_selector(PulsePauseLayer::onPulseButton));
+        auto* item = CCMenuItemSpriteExtra::create(label, this, menu_selector(PulsePauseLayer::onPulseButton));
         auto* menu = cocos2d::CCMenu::create();
         menu->addChild(item);
         menu->setPosition({winSize.width - 52.f, 24.f});
