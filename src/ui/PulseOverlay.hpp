@@ -17,10 +17,11 @@ namespace pulse {
 
 class PulseClient;
 
-// PULSE control surface (TAB): floating charcoal category panels laid out in a
-// dense masonry column grid, with compact rows, per-module popovers, search,
-// favorites, profiles, themes and persisted layout. Visual metrics live in
-// design::Metrics (physical px converted through the live framebuffer ratio).
+// PULSE control surface (TAB): a compact category bar where every category is
+// a stored dropdown menu. One menu opens at a time as a multi-column list under
+// the bar; the PULSE menu holds search, favorites, active filter, profiles,
+// themes, scale and layout controls. Visual metrics live in design::Metrics
+// (physical px converted through the live framebuffer ratio).
 class PulseOverlay : public cocos2d::CCLayer {
 public:
     static PulseOverlay* shared();
@@ -185,7 +186,11 @@ private:
 
     // Panel / popover builders
     float buildPulsePanel(float x, float y, float w);
-    void buildCategoryPanel(const PanelSpec& spec, float x, float y, float w, float viewTop, float viewBottom);
+    float buildMenuBar(float x, float y, float w);
+    void buildCategoryDropdown(const std::string& slug, float yTop);
+    void buildResultsDropdown(float yTop);
+    void buildMenuList(const std::vector<const ModuleState*>& rows, const std::string& title, float yTop, float& outX,
+                       float& outY, float& outW, float& outH);
     void buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* labels, float rowX, float rowY, float rowW,
                         float rowHpx, const ModuleState* state);
     void buildModulePopover(const std::string& id);
@@ -280,6 +285,15 @@ private:
     std::string m_searchQuery;
     bool m_favFilter = false;
     bool m_activeFilter = false;
+
+    // Dropdown menu state. m_openMenu is empty, "pulse", or "cat:<slug>".
+    std::string m_openMenu;
+    float m_barBottom = 0.f;
+    float m_menuX = 0.f, m_menuY = 0.f, m_menuW = 0.f, m_menuH = 0.f;
+    float m_resultsX = 0.f, m_resultsY = 0.f, m_resultsW = 0.f, m_resultsH = 0.f;
+    bool m_resultsVisible = false;
+    float m_menuScroll = 0.f;
+    float m_menuMaxScroll = 0.f;
 
     // Popovers / capture / edit
     PopKind m_popKind = PopKind::None;

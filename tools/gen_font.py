@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Generate PULSE bitmap fonts (BMFont .fnt + .png) and a C++ metrics header.
 
 Renders Roboto Regular / Medium at 2x the 13 px interface size so the runtime
@@ -47,7 +47,7 @@ def build(name: str, ttf: Path, out_stem: str) -> tuple[list[tuple[int, int]], i
             continue
         img = Image.new("L", (w, h), 0)
         d = ImageDraw.Draw(img)
-        d.text((-x0, ascent + y0), ch, font=font, fill=255, anchor="ls")
+        d.text((-x0, -y0), ch, font=font, fill=255, anchor="ls")
         glyphs.append((cp, img, x0, ascent + y0, max(advance, 0)))
 
     # Simple shelf packing.

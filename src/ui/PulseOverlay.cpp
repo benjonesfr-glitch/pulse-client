@@ -398,6 +398,8 @@ void PulseOverlay::loadUiState() {
             if (value.isString() && !value.asString().empty()) m_moduleKeys[key] = value.asString();
         }
     }
+    const auto& menu = v3.at("menu");
+    m_openMenu = menu.isString() ? menu.asString() : "";
 }
 
 void PulseOverlay::saveUiState() {
@@ -422,6 +424,7 @@ void PulseOverlay::saveUiState() {
     json::Value keys = json::Value::object();
     for (const auto& [key, value] : m_moduleKeys) keys[key] = value;
     v3["keybinds"] = keys;
+    v3["menu"] = m_openMenu;
 
     auto& root = m_client->config().root();
     root["ui"]["v3"] = v3;
@@ -494,6 +497,10 @@ void PulseOverlay::resetLayoutToDefault() {
     m_collapsed.clear();
     m_colScroll.clear();
     m_colMaxScroll.clear();
+    m_menuScroll = 0.f;
+    m_searchQuery.clear();
+    m_favFilter = false;
+    m_activeFilter = false;
     m_placements["pulse"] = Placement{0, 0};
     ensurePlacements();
     saveUiState();
@@ -502,9 +509,7 @@ void PulseOverlay::resetLayoutToDefault() {
 }
 
 float PulseOverlay::pulsePanelHeight() const {
-    const float headerH = m_metrics.headerHpx();
-    if (auto it = m_collapsed.find("pulse"); it != m_collapsed.end() && it->second) return headerH;
-    return headerH + 2.f * m_metrics.padYpx() + 126.f * m_metrics.uiScale;
+    return 2.f * m_metrics.padYpx() + 126.f * m_metrics.uiScale;
 }
 
 // ---------------------------------------------------------------------------
@@ -966,7 +971,7 @@ float PulseOverlay::settingsPopoverHeight() const {
 
 float PulseOverlay::categoryPopoverHeight() const {
     const float u = m_uiScale;
-    return 8.f * u + 22.f * u + 4.f * 21.f * u + 8.f * u;
+    return 8.f * u + 22.f * u + 3.f * 21.f * u + 8.f * u;
 }
 
 void PulseOverlay::placePopover(float anchorX, float anchorY, float anchorW, float anchorH, float popW, float popH) {
@@ -1134,6 +1139,22 @@ design::Color classColorFor(Classification c) {
     }
 }
 
+const std::vector<Category>& menuCategories() {
+    static const std::vector<Category> order = {
+        Category::Gameplay,       Category::Practice,      Category::Speedhack,    Category::Input,
+        Category::FrameCorrection, Category::Replay,       Category::MacroStudio, Category::Physics,
+        Category::Hitboxes,       Category::StartPositions, Category::Universal,   Category::Visual,
+        Category::Cosmetic,       Category::Effects,       Category::Player,      Category::Performance,
+        Category::Display,        Category::Audio,         Category::ClickSounds, Category::Status,
+        Category::Statistics,     Category::Labels,        Category::Creator,     Category::CreatorTools,
+        Category::LevelEditor,    Category::Renderer,      Category::General,     Category::SessionIntegrity,
+        Category::Accessibility,  Category::Plugins,       Category::Utilities,   Category::Keybinds,
+        Category::Profiles,       Category::Appearance,    Category::Settings,    Category::Diagnostics,
+        Category::Icons,          Category::PulseClient,
+    };
+    return order;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -1150,106 +1171,37 @@ void PulseOverlay::rebuildBase() {
     m_baseLabels->removeAllChildren();
     m_baseHits.clear();
     m_panelGeoms.clear();
+    m_resultsVisible = false;
+    m_resultsX = m_resultsY = m_resultsW = m_resultsH = 0.f;
+    m_menuX = m_menuY = m_menuW = m_menuH = 0.f;
+    m_menuMaxScroll = 0.f;
 
     m_children.clear();
     for (const auto* state : m_client->modules().all()) {
         if (state && !state->def.parentId.empty()) m_children[state->def.parentId].push_back(state);
     }
 
-    ensurePlacements();
-
-    const int cols = std::max(1, m_metrics.columns());
     const float margin = m_metrics.marginPx();
-    const float gapY = m_metrics.gapYpx();
-    const float headerH = m_metrics.headerHpx();
-    const float rowH = m_metrics.rowHpx();
-    const float padY = m_metrics.padYpx();
-    const float panelW = m_metrics.panelWpx();
-    const float screenH = m_metrics.screenH();
+    const float screenW = m_metrics.screenW();
+    const float gap = 4.f * m_uiScale;
 
-    for (auto& [key, placement] : m_placements) {
-        const int clamped = std::clamp(placement.col, 0, cols - 1);
-        if (clamped != placement.col) {
-            placement.col = clamped;
-            m_placementsDirty = true;
+    m_barBottom = buildMenuBar(margin, margin, screenW - 2.f * margin);
+    const float top = m_barBottom + gap;
+
+    if (m_openMenu == "pulse") {
+        const float pw = 230.f * m_uiScale;
+        m_menuX = margin;
+        m_menuY = top;
+        m_menuW = std::min(pw, std::max(60.f, screenW - 2.f * margin));
+        m_menuH = pulsePanelHeight();
+        buildPulsePanel(m_menuX, m_menuY, m_menuW);
+        if (!m_searchQuery.empty() || m_favFilter || m_activeFilter) {
+            buildResultsDropdown(m_menuY + m_menuH + gap);
         }
-    }
-
-    const float pulseH = pulsePanelHeight();
-
-    std::vector<PanelSpec> specs;
-    const auto tokens = tokenizeLower(m_searchQuery);
-    for (std::size_t i = 0; i < kCategoryCount; ++i) {
-        const auto category = static_cast<Category>(i);
-        if (category == Category::Favorites) continue;
-        auto rows = visibleRowsFor(category, tokens);
-        if (rows.empty()) continue;
-        PanelSpec spec;
-        spec.key = std::string("cat:") + std::string(categorySlug(category));
-        spec.title = category == Category::PulseClient ? "Client" : std::string(categoryName(category));
-        spec.category = category;
-        spec.rows = std::move(rows);
-        auto pit = m_placements.find(spec.key);
-        spec.col = pit != m_placements.end() ? std::clamp(pit->second.col, 0, cols - 1) : 0;
-        bool collapsed = false;
-        auto cit = m_collapsed.find(spec.key);
-        if (cit != m_collapsed.end()) collapsed = cit->second;
-        spec.h = headerH + (collapsed ? 0.f : padY + static_cast<float>(spec.rows.size()) * rowH + padY);
-        specs.push_back(std::move(spec));
-    }
-
-    std::sort(specs.begin(), specs.end(), [&](const PanelSpec& a, const PanelSpec& b) {
-        const auto& pa = m_placements[a.key];
-        const auto& pb = m_placements[b.key];
-        if (pa.col != pb.col) return pa.col < pb.col;
-        if (pa.order != pb.order) return pa.order < pb.order;
-        return a.key < b.key;
-    });
-
-    std::vector<float> colY(static_cast<std::size_t>(cols), margin);
-    if (cols > 0) colY[0] = margin + pulseH + gapY;
-    for (auto& spec : specs) {
-        const std::size_t c = static_cast<std::size_t>(spec.col);
-        spec.baseY = colY[c];
-        colY[c] += spec.h + gapY;
-    }
-
-    m_colMaxScroll.clear();
-    for (int c = 0; c < cols; ++c) {
-        float lastBottom = colY[static_cast<std::size_t>(c)] - gapY;
-        if (c == 0) lastBottom = std::max(lastBottom, margin + pulseH);
-        const float maxScroll = std::max(0.f, lastBottom + margin - screenH);
-        m_colMaxScroll[c] = maxScroll;
-        float scroll = 0.f;
-        auto sit = m_colScroll.find(c);
-        if (sit != m_colScroll.end()) scroll = sit->second;
-        m_colScroll[c] = std::clamp(scroll, 0.f, maxScroll);
-    }
-
-    buildPulsePanel(margin, margin, panelW);
-
-    for (const auto& spec : specs) {
-        const int c = std::clamp(spec.col, 0, cols - 1);
-        const float scroll = m_colScroll[c];
-        const float x = m_metrics.columnX(c);
-        const float y = spec.baseY - scroll;
-        const float viewTop = c == 0 ? margin + pulseH + gapY : margin;
-        const float viewBottom = screenH - margin + 1.f;
-        buildCategoryPanel(spec, x, y, panelW, viewTop, viewBottom);
-        if (y + spec.h > viewTop && y < viewBottom) {
-            PanelGeom geom;
-            geom.key = spec.key;
-            geom.title = spec.title;
-            geom.category = spec.category;
-            auto cit = m_collapsed.find(spec.key);
-            geom.collapsed = cit != m_collapsed.end() && cit->second;
-            geom.col = c;
-            geom.x = x;
-            geom.y = y;
-            geom.w = panelW;
-            geom.h = spec.h;
-            m_panelGeoms.push_back(std::move(geom));
-        }
+    } else if (m_openMenu.rfind("cat:", 0) == 0) {
+        buildCategoryDropdown(m_openMenu.substr(4), top);
+    } else {
+        m_openMenu.clear();
     }
 
     if (m_placementsDirty) saveUiState();
@@ -1258,25 +1210,223 @@ void PulseOverlay::rebuildBase() {
     m_baseDirty = false;
 }
 
+float PulseOverlay::buildMenuBar(float x, float y, float w) {
+    if (!m_client || !m_baseDraw || !m_baseLabels) return 0.f;
+    const float u = m_uiScale;
+    const float chipH = m_metrics.headerHpx();
+    const float chipGap = 3.f * u;
+    const float rowGap = 3.f * u;
+    const float chipPad = 6.f * u;
+    const float fontPx = 12.f * u;
+
+    struct Chip {
+        std::string key;
+        std::string label;
+        bool activeDot = false;
+    };
+    std::vector<Chip> chips;
+    chips.push_back({"pulse", "PULSE", false});
+    for (Category category : menuCategories()) {
+        const auto& list = m_client->modules().byCategory(category);
+        bool hasTopLevel = false;
+        bool anyEnabled = false;
+        for (const auto* state : list) {
+            if (!state || !state->def.parentId.empty()) continue;
+            hasTopLevel = true;
+            if (state->enabled) anyEnabled = true;
+        }
+        if (!hasTopLevel) continue;
+        const std::string label = category == Category::PulseClient ? "Client" : std::string(categoryName(category));
+        chips.push_back({std::string("cat:") + std::string(categorySlug(category)), label, anyEnabled});
+    }
+
+    struct Pos {
+        float x = 0.f, y = 0.f, w = 0.f;
+    };
+    std::vector<Pos> positions;
+    positions.reserve(chips.size());
+    const float left = x + 4.f * u;
+    const float right = x + w - 4.f * u;
+    float curX = left;
+    float curY = y + 4.f * u;
+    for (const auto& chip : chips) {
+        float cw = textWidthPx(chip.label, true, fontPx) + 2.f * chipPad;
+        if (chip.activeDot) cw += 6.f * u;
+        if (curX + cw > right && curX > left + 0.5f) {
+            curX = left;
+            curY += chipH + rowGap;
+        }
+        positions.push_back({curX, curY, cw});
+        curX += cw + chipGap;
+    }
+    const float barH = (curY + chipH + 4.f * u) - y;
+    drawRoundRectPx(m_baseDraw, x, y, w, barH, 3.f * u, design::withAlpha(m_pal.panel, 0.97f), 1.f * u,
+                    &m_pal.border);
+    drawRoundRectPx(m_baseDraw, x + 1.f * u, y + 1.f * u, w - 2.f * u, 2.f * u, 1.4f * u,
+                    design::withAlpha(m_pal.header, 0.85f));
+
+    for (std::size_t i = 0; i < chips.size(); ++i) {
+        const auto& chip = chips[i];
+        const auto& pos = positions[i];
+        const bool isOpen = m_openMenu == chip.key;
+        const design::Color fill = isOpen ? m_pal.header : design::withAlpha(m_pal.track, 0.82f);
+        const design::Color textColor = isOpen ? m_pal.white : m_pal.text;
+        drawRoundRectPx(m_baseDraw, pos.x, pos.y, pos.w, chipH, 2.5f * u, fill);
+        const float labelW = textWidthPx(chip.label, true, fontPx);
+        const float contentW = labelW + (chip.activeDot ? 6.f * u : 0.f);
+        const float startX = pos.x + (pos.w - contentW) * 0.5f;
+        addLabel(m_baseLabels, chip.label, true, fontPx, textColor, startX, pos.y + chipH * 0.5f);
+        if (chip.activeDot) {
+            const float dotX = startX + labelW + 3.5f * u;
+            const float r = 2.f * u;
+            m_baseDraw->drawDot(pt(dotX, pos.y + chipH * 0.5f), r / std::max(m_metrics.ppp, 0.01f),
+                                cc(isOpen ? m_pal.white : m_pal.accent));
+        }
+        addBaseHit(BaseKind::PanelHeader, chip.key, pos.x, pos.y, pos.w, chipH);
+    }
+    return y + barH;
+}
+
+void PulseOverlay::buildCategoryDropdown(const std::string& slug, float yTop) {
+    auto category = categoryFromSlug(slug);
+    if (!category || !m_client) {
+        m_openMenu.clear();
+        return;
+    }
+    const auto tokens = tokenizeLower(m_searchQuery);
+    auto rows = visibleRowsFor(*category, tokens);
+    const std::string title = *category == Category::PulseClient ? "Client" : std::string(categoryName(*category));
+    buildMenuList(rows, title, yTop, m_menuX, m_menuY, m_menuW, m_menuH);
+}
+
+void PulseOverlay::buildResultsDropdown(float yTop) {
+    if (!m_client || !m_baseDraw || !m_baseLabels) return;
+    const auto tokens = tokenizeLower(m_searchQuery);
+    std::vector<const ModuleState*> rows;
+    for (Category category : menuCategories()) {
+        auto list = visibleRowsFor(category, tokens);
+        rows.insert(rows.end(), list.begin(), list.end());
+    }
+    std::string title = "Results";
+    if (!m_searchQuery.empty()) title = "Search: " + m_searchQuery;
+    else if (m_favFilter) title = "Favorites";
+    else if (m_activeFilter) title = "Active Modules";
+    buildMenuList(rows, title, yTop, m_resultsX, m_resultsY, m_resultsW, m_resultsH);
+    m_resultsVisible = true;
+}
+
+void PulseOverlay::buildMenuList(const std::vector<const ModuleState*>& rows, const std::string& title, float yTop,
+                                 float& outX, float& outY, float& outW, float& outH) {
+    if (!m_baseDraw || !m_baseLabels) return;
+    const float u = m_uiScale;
+    const float margin = m_metrics.marginPx();
+    const float screenW = m_metrics.screenW();
+    const float screenH = m_metrics.screenH();
+    const float rowH = m_metrics.rowHpx();
+    const float padY = m_metrics.padYpx();
+    const float padX = m_metrics.padXpx();
+    const float panelW = m_metrics.panelWpx();
+    const float gap = m_metrics.gapXpx();
+    const float stripH = 22.f * u;
+    const float availH = std::max(rowH, screenH - yTop - margin - stripH - 2.f * padY);
+
+    int fitRows = static_cast<int>(std::floor(availH / std::max(rowH, 1.f)));
+    const int maxRowsPerCol = std::clamp(std::min(fitRows, 28), 1, 64);
+
+    const int total = static_cast<int>(rows.size());
+    int colsNeeded = total > 0 ? (total + maxRowsPerCol - 1) / maxRowsPerCol : 1;
+    const int maxCols = std::max(1, static_cast<int>(std::floor((screenW - 2.f * margin + gap) / (panelW + gap))));
+    const int cols = std::min(std::max(1, colsNeeded), maxCols);
+
+    int capacity = cols * maxRowsPerCol;
+    const bool scrollMode = total > capacity;
+    int rowsPerCol = 0;
+    int gridRows = 0;
+    float maxScroll = 0.f;
+    if (total == 0) {
+        rowsPerCol = 1;
+    } else if (scrollMode) {
+        rowsPerCol = maxRowsPerCol;
+        gridRows = (total + cols - 1) / cols;
+        maxScroll = static_cast<float>(std::max(0, gridRows - maxRowsPerCol)) * rowH;
+    } else {
+        rowsPerCol = (total + cols - 1) / cols;
+    }
+
+    const float panelWpx = static_cast<float>(cols) * panelW + static_cast<float>(cols - 1) * gap + 2.f * padX;
+    const float bodyH = static_cast<float>(std::max(1, rowsPerCol)) * rowH;
+    const float panelHpx = stripH + 2.f * padY + bodyH;
+    const float px = std::clamp((screenW - panelWpx) * 0.5f, margin, std::max(margin, screenW - margin - panelWpx));
+    const float py = yTop;
+
+    outX = px;
+    outY = py;
+    outW = panelWpx;
+    outH = panelHpx;
+    m_menuMaxScroll = maxScroll;
+    m_menuScroll = std::clamp(m_menuScroll, 0.f, maxScroll);
+
+    int scrollRow = 0;
+    if (scrollMode) {
+        scrollRow = std::clamp(static_cast<int>(std::lround(m_menuScroll / std::max(rowH, 1.f))), 0,
+                               std::max(0, gridRows - maxRowsPerCol));
+        m_menuScroll = static_cast<float>(scrollRow) * rowH;
+    }
+
+    drawRoundRectPx(m_baseDraw, px, py, panelWpx, panelHpx, 3.f * u, design::withAlpha(m_pal.panel, 0.985f),
+                    1.f * u, &m_pal.border);
+    drawRoundRectPx(m_baseDraw, px + 1.f * u, py + 1.f * u, panelWpx - 2.f * u, stripH - 1.f * u, 2.4f * u,
+                    m_pal.header);
+    addLabel(m_baseLabels, fitText(title, true, 12.f * u, panelWpx - 2.f * padX - 74.f * u), true, 12.f * u,
+             m_pal.white, px + padX, py + stripH * 0.5f);
+    const std::string countText = std::to_string(total) + (total == 1 ? " module" : " modules");
+    addLabel(m_baseLabels, countText, false, 10.5f * u, design::withAlpha(m_pal.white, 0.85f), px + panelWpx - padX,
+             py + stripH * 0.5f, 1.f);
+
+    const float bodyTop = py + stripH + padY;
+    if (total == 0) {
+        const std::string emptyText = m_searchQuery.empty()
+            ? (m_favFilter ? "No favorites yet (Ctrl+click a module)" : "No active modules")
+            : "No modules match \"" + m_searchQuery + "\"";
+        addLabel(m_baseLabels, fitText(emptyText, false, 11.5f * u, panelWpx - 2.f * padX), false, 11.5f * u,
+                 m_pal.textDim, px + padX, bodyTop + rowH * 0.5f);
+        return;
+    }
+
+    for (int r = 0; r < rowsPerCol; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            int index = -1;
+            if (scrollMode) {
+                const int gridRow = scrollRow + r;
+                if (gridRow < gridRows) index = gridRow * cols + c;
+            } else {
+                index = c * rowsPerCol + r;
+            }
+            if (index < 0 || index >= total) continue;
+            const ModuleState* state = rows[static_cast<std::size_t>(index)];
+            if (!state) continue;
+            const float colX = px + padX + static_cast<float>(c) * (panelW + gap);
+            const float ry = bodyTop + static_cast<float>(r) * rowH;
+            const float rowX = colX + 3.f * u;
+            const float rowW = panelW - 6.f * u;
+            buildModuleRow(m_baseDraw, m_baseLabels, rowX, ry, rowW, rowH, state);
+            addBaseHit(BaseKind::ModuleRow, state->def.id, rowX, ry, rowW, rowH);
+            if (hasPopover(state)) addBaseHit(BaseKind::ModuleArrow, state->def.id, rowX, ry, rowW, rowH);
+        }
+    }
+}
+
 float PulseOverlay::buildPulsePanel(float x, float y, float w) {
     if (!m_client || !m_baseDraw || !m_baseLabels) return 0.f;
     const float u = m_uiScale;
-    const float headerH = m_metrics.headerHpx();
     const float padX = m_metrics.padXpx();
     const float padY = m_metrics.padYpx();
     const float h = pulsePanelHeight();
-    bool collapsed = false;
-    auto cit = m_collapsed.find("pulse");
-    if (cit != m_collapsed.end()) collapsed = cit->second;
 
-    drawRoundRectPx(m_baseDraw, x, y, w, h, 3.f * u, m_pal.panel, 1.f * u, &m_pal.border);
-    drawRoundRectPx(m_baseDraw, x + 1.f * u, y + 1.f * u, w - 2.f * u, headerH - 1.f * u, 2.4f * u, m_pal.header);
-    addLabel(m_baseLabels, "PULSE", true, 13.f * u, m_pal.white, x + padX, y + headerH * 0.5f);
-    drawTriPx(m_baseDraw, x + w - padX - 4.f * u, y + headerH * 0.5f, 6.f * u, collapsed ? 0 : 1, m_pal.white);
-    addBaseHit(BaseKind::PanelHeader, "pulse", x, y, w, headerH);
-    if (collapsed) return h;
+    drawRoundRectPx(m_baseDraw, x, y, w, h, 3.f * u, design::withAlpha(m_pal.panel, 0.985f), 1.f * u,
+                    &m_pal.border);
 
-    float cy = y + headerH + padY;
+    float cy = y + padY;
     const float ix = x + padX;
     const float iw = w - 2.f * padX;
 
@@ -1685,19 +1835,15 @@ void PulseOverlay::buildCategoryPopover(const std::string& key, const std::strin
     addLabel(m_overLabels, fitText(title, true, 13.f * u, w - 2.f * pad), true, 13.f * u, m_pal.text, x + pad,
              cy + 11.f * u);
     cy += 22.f * u;
-    bool collapsed = false;
-    auto cit = m_collapsed.find(key);
-    if (cit != m_collapsed.end()) collapsed = cit->second;
 
     struct Item {
         const char* label;
         OverAction action;
     };
-    const Item items[4] = {
+    const Item items[3] = {
         {"Enable All", OverAction::CatEnableAll},
         {"Disable All", OverAction::CatDisableAll},
         {"Reset Settings", OverAction::CatReset},
-        {collapsed ? "Expand Panel" : "Collapse Panel", OverAction::CollapsePanel},
     };
     for (const auto& item : items) {
         const float rh = 21.f * u;
@@ -2098,7 +2244,11 @@ void PulseOverlay::onBasePress(const BaseHit& hit) {
     if (!m_client) return;
     switch (hit.kind) {
         case BaseKind::PanelHeader:
-            m_collapsed[hit.id] = !m_collapsed[hit.id];
+            if (m_openMenu == hit.id) m_openMenu.clear();
+            else m_openMenu = hit.id;
+            m_searchFocused = false;
+            m_menuScroll = 0.f;
+            closePopover();
             saveUiState();
             m_baseDirty = true;
             break;
@@ -2278,6 +2428,11 @@ bool PulseOverlay::typeSearchChar(int keyCode) {
     else if (keyCode == 0xBE) ch = '.';
     if (ch == 0) return false;
     m_searchQuery.push_back(ch);
+    if (m_openMenu != "pulse") {
+        m_openMenu = "pulse";
+        m_menuScroll = 0.f;
+        closePopover();
+    }
     m_baseDirty = true;
     return true;
 }
@@ -2352,6 +2507,7 @@ bool PulseOverlay::handleKey(int keyCode, std::uint8_t modifiers) {
     if (keyCode == 0x1B) {
         if (m_popKind != PopKind::None) {
             closePopover();
+            m_baseDirty = true;
             return true;
         }
         if (m_searchFocused) {
@@ -2359,11 +2515,20 @@ bool PulseOverlay::handleKey(int keyCode, std::uint8_t modifiers) {
             m_baseDirty = true;
             return true;
         }
+        if (!m_openMenu.empty()) {
+            m_openMenu.clear();
+            saveUiState();
+            m_baseDirty = true;
+            return true;
+        }
         return false;
     }
     if (keyCode == 0x09) return false;
     if ((modifiers & 2) && keyCode == 0x50) {
+        m_openMenu = "pulse";
         m_searchFocused = true;
+        m_menuScroll = 0.f;
+        saveUiState();
         m_baseDirty = true;
         return true;
     }
@@ -2473,16 +2638,9 @@ void PulseOverlay::handleScroll(double yoff) {
     if (m_popKind != PopKind::None && x >= m_popX && x <= m_popX + m_popW && y >= m_popY && y <= m_popY + m_popH) {
         return;
     }
-    const int col = m_metrics.columnAt(x);
+    if (m_menuMaxScroll <= 0.f) return;
     const float delta = static_cast<float>(yoff) * 36.f * m_uiScale;
-    float scroll = 0.f;
-    auto sit = m_colScroll.find(col);
-    if (sit != m_colScroll.end()) scroll = sit->second;
-    float maxScroll = 0.f;
-    auto mit = m_colMaxScroll.find(col);
-    if (mit != m_colMaxScroll.end()) maxScroll = mit->second;
-    scroll = std::clamp(scroll - delta, 0.f, maxScroll);
-    m_colScroll[col] = scroll;
+    m_menuScroll = std::clamp(m_menuScroll - delta, 0.f, m_menuMaxScroll);
     m_baseDirty = true;
 }
 
@@ -2527,25 +2685,6 @@ bool PulseOverlay::ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent*) {
     const BaseHit* bh = findBaseHit(x, y);
     if (bh) {
         const BaseHit copy = *bh;
-        if (copy.kind == BaseKind::PanelHeader) {
-            m_dragMode = DragMode::PanelHeader;
-            m_dragPanelKey = copy.id;
-            m_dragMoved = false;
-            m_dragPanelH = 0.f;
-            if (copy.id == "pulse") {
-                m_dragPanelTitle = "PULSE";
-                m_dragPanelH = pulsePanelHeight();
-            } else {
-                for (const auto& geom : m_panelGeoms) {
-                    if (geom.key == copy.id) {
-                        m_dragPanelTitle = geom.title;
-                        m_dragPanelH = geom.h;
-                        break;
-                    }
-                }
-            }
-            return true;
-        }
         if (copy.kind == BaseKind::PulseScale) {
             beginSliderDrag(OverAction::None, "", "__scale", copy.x, copy.w);
             applySliderDrag(x);
@@ -2555,6 +2694,15 @@ bool PulseOverlay::ccTouchBegan(cocos2d::CCTouch* touch, cocos2d::CCEvent*) {
         return true;
     }
 
+    const bool inPrimary = m_menuW > 0.f && x >= m_menuX && x <= m_menuX + m_menuW && y >= m_menuY
+        && y <= m_menuY + m_menuH;
+    const bool inResults = m_resultsVisible && m_resultsW > 0.f && x >= m_resultsX && x <= m_resultsX + m_resultsW
+        && y >= m_resultsY && y <= m_resultsY + m_resultsH;
+    if (!inPrimary && !inResults && !m_openMenu.empty()) {
+        m_openMenu.clear();
+        saveUiState();
+        m_baseDirty = true;
+    }
     if (m_searchFocused) {
         m_searchFocused = false;
         m_baseDirty = true;
