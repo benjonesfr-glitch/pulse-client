@@ -11,6 +11,13 @@
 #include <cstdio>
 #include <string>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <Windows.h>
+#endif
+
 using namespace geode::prelude;
 
 namespace pulse::runtime::displaydetail {
@@ -47,21 +54,53 @@ cocos2d::CCLabelBMFont* gLabel = nullptr;
 cocos2d::CCLayerColor* gBg = nullptr;
 bool gOverlayWasVisible = false;
 
-cocos2d::CCEGLView* glView() {
-    return cocos2d::CCEGLView::get();
+#ifdef _WIN32
+using WglSwapIntervalFn = BOOL(WINAPI*)(int);
+
+// GLFW's symbols are statically linked into Geometry Dash and not exported for
+// mods to import, so vsync goes through the WGL swap-control extension resolved
+// from the live OpenGL context instead (opengl32.dll is queried dynamically to
+// avoid adding a link dependency the mod target does not carry).
+WglSwapIntervalFn resolveSwapInterval() {
+    static bool resolved = false;
+    static WglSwapIntervalFn fn = nullptr;
+    if (!resolved) {
+        resolved = true;
+        HMODULE glModule = GetModuleHandleA("opengl32.dll");
+        if (!glModule) return nullptr;
+        using WglGetProcAddressFn = PROC(WINAPI*)(LPCSTR);
+        auto getProc = reinterpret_cast<WglGetProcAddressFn>(
+            GetProcAddress(glModule, "wglGetProcAddress"));
+        if (!getProc) return nullptr;
+        fn = reinterpret_cast<WglSwapIntervalFn>(getProc("wglSwapIntervalEXT"));
+    }
+    return fn;
 }
 
-GLFWwindow* glWindow() {
-    auto* view = glView();
-    return view ? view->getWindow() : nullptr;
+void applySwapInterval(int interval) {
+    if (auto fn = resolveSwapInterval()) {
+        fn(interval);
+    }
 }
 
 bool windowFocused() {
-    auto* window = glWindow();
-    if (!window) return true;
-    return glfwGetWindowAttrib(window, GLFW_FOCUSED) != 0
-        && glfwGetWindowAttrib(window, GLFW_ICONIFIED) == 0;
+    // Compare the foreground window's owning process against ours: GD does not
+    // export its HWND or GLFW window to mods, but process identity answers the
+    // only question the background throttle needs.
+    HWND foreground = GetForegroundWindow();
+    if (!foreground) return true;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(foreground, &pid);
+    if (pid == 0) return true;
+    return pid == GetCurrentProcessId();
 }
+#else
+void applySwapInterval(int) {}
+
+bool windowFocused() {
+    return true;
+}
+#endif
 
 double clampDouble(double value, double lo, double hi) {
     return std::clamp(value, lo, hi);
@@ -133,8 +172,10 @@ void applyFramePolicy(cocos2d::CCDirector* director) {
 }
 
 void applyVsyncPolicy() {
-    auto* window = glWindow();
-    if (!window) return;
+    // Without a resolvable WGL swap-control entry point (non-Windows or a
+    // driver that does not expose the extension) leave vsync untouched rather
+    // than pretending the toggle worked.
+    if (!resolveSwapInterval()) return;
 
     if (enabled("display.vsync")) {
         if (!gVsyncOverridden) {
@@ -146,11 +187,11 @@ void applyVsyncPolicy() {
         const std::string mode = sSetting("display.vsync", "mode", "On");
         const int desired = mode == "Off" ? 0 : (mode == "Adaptive" ? -1 : 1);
         if (gAppliedSwapInterval != desired) {
-            glfwSwapInterval(desired);
+            applySwapInterval(desired);
             gAppliedSwapInterval = desired;
         }
     } else if (gVsyncOverridden) {
-        glfwSwapInterval(gSavedSwapInterval);
+        applySwapInterval(gSavedSwapInterval);
         gAppliedSwapInterval = gSavedSwapInterval;
         gVsyncOverridden = false;
     }
