@@ -427,7 +427,7 @@ void updateFieldAdjustments(PlayLayer* layer) {
             }
             const double base = gFieldState[i].baseGravity;
             double desired = base * gravityScale;
-            if (gravityDir == "Up") desired = -std::abs(base) * gravityScale;
+            if (gravityDir == "Up" || gravityDir == "Inverted") desired = -std::abs(base) * gravityScale;
             else if (gravityDir == "Down") desired = std::abs(base) * gravityScale;
             p->m_gravity = desired;
         } else if (gFieldState[i].gravitySaved) {
