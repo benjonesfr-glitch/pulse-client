@@ -1554,11 +1554,10 @@ void PulseOverlay::redrawHover() {
     switch (hit.kind) {
         case BaseKind::ModuleRow:
         case BaseKind::ModuleArrow:
-            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.f * u, design::rgb(0x32, 0x32, 0x35, 0.95f));
+            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.f * u, m_pal.rowHover);
             break;
         case BaseKind::PanelHeader:
-            drawRoundRectPx(m_hoverDraw, hit.x + 1.f * u, hit.y + 1.f * u, hit.w - 2.f * u, hit.h - 1.f * u,
-                            2.4f * u, design::withAlpha(m_pal.white, 0.08f));
+            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.5f * u, m_pal.headerHover);
             break;
         case BaseKind::PulseFav:
         case BaseKind::PulseActive:
@@ -1566,7 +1565,7 @@ void PulseOverlay::redrawHover() {
         case BaseKind::PulseTheme:
         case BaseKind::PulseSettings:
         case BaseKind::PulseReset:
-            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.5f * u, design::withAlpha(m_pal.white, 0.06f));
+            drawRoundRectPx(m_hoverDraw, hit.x, hit.y, hit.w, hit.h, 2.5f * u, m_pal.rowHover);
             break;
         default:
             break;

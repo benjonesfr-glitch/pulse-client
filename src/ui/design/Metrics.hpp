@@ -17,7 +17,7 @@ struct Metrics {
     float winH = 320.f;
 
     // Reference dimensions (physical px at 1920x1080, before UI scale).
-    float panelW = 190.f;
+    float panelW = 270.f;
     float headerH = 23.f;
     float rowH = 20.f;
     float gapX = 6.f;
@@ -31,7 +31,7 @@ struct Metrics {
     float fontRow = 13.f;
     float fontValue = 12.f;
     float fontSmall = 11.f;
-    float popW = 200.f;
+    float popW = 250.f;
     float headerFontNative = 26.f;
 
     float s(float px) const { return px * uiScale; }
