@@ -37,9 +37,7 @@ std::string gOriginalTitle;
 double gTitleRefreshTimer = 0.0;
 float gSmoothedFps = 60.0f;
 
-bool gFocusInit = false;
 bool gPrevFocused = true;
-bool gMinimizedForFocus = false;
 
 bool gBgLimitWasThrottling = false;
 double gLastFrameSeconds = 0.0;
@@ -259,12 +257,9 @@ void applyFocusBehavior(PlayLayer* play, bool focused) {
                 HWND hwnd = gameWindow();
                 if (hwnd) {
                     ShowWindow(hwnd, SW_MINIMIZE);
-                    gMinimizedForFocus = true;
                 }
             }
         }
-    } else if (focused && !wasFocused) {
-        gMinimizedForFocus = false;
     }
 
     if (focused) return;

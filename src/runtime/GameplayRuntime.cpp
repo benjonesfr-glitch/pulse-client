@@ -44,7 +44,6 @@ bool gDeathFreeze = false;
 bool gDeathFreezeUntilInput = false;
 double gDeathFreezeRemaining = 0.0;
 
-bool gFocusPaused = false;
 bool gPrevFocused = true;
 bool gFocusInit = false;
 
@@ -271,7 +270,6 @@ class $modify(PulseGameplayLayer, GJBaseGameLayer) {
         if (enabled("gameplay.auto-pause") && sSetting("gameplay.auto-pause", "trigger", "On Focus Loss") == "On Focus Loss") {
             const bool focused = windowFocused();
             if (gFocusInit && gPrevFocused && !focused && !play->m_isPaused) {
-                gFocusPaused = true;
                 play->pauseGame(false);
                 gPrevFocused = focused;
                 return;
@@ -281,7 +279,6 @@ class $modify(PulseGameplayLayer, GJBaseGameLayer) {
         } else {
             gPrevFocused = windowFocused();
             gFocusInit = true;
-            gFocusPaused = false;
         }
 
         if (enabled("gameplay.auto-pause-at-percentage")) {
