@@ -1545,51 +1545,6 @@ void PulseOverlay::buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* la
     }
 }
 
-void PulseOverlay::buildCategoryPanel(const PanelSpec& spec, float x, float y, float w, float viewTop, float viewBottom) {
-    if (!m_baseDraw || !m_baseLabels) return;
-    if (y >= viewBottom || y + spec.h <= viewTop) return;
-    const float u = m_uiScale;
-    const float headerH = m_metrics.headerHpx();
-    const float padX = m_metrics.padXpx();
-    const float padY = m_metrics.padYpx();
-    const float rowH = m_metrics.rowHpx();
-    bool collapsed = false;
-    auto cit = m_collapsed.find(spec.key);
-    if (cit != m_collapsed.end()) collapsed = cit->second;
-
-    const float top = std::max(y, viewTop);
-    const float bottom = std::min(y + spec.h, viewBottom);
-    if (bottom <= top) return;
-    const bool headerVisible = y >= viewTop && y + headerH <= viewBottom;
-
-    if (headerVisible) {
-        drawRoundRectPx(m_baseDraw, x, y, w, bottom - y, 3.f * u, m_pal.panel, 1.f * u, &m_pal.border);
-        const bool hoverHeader = m_mouseValid && m_popKind == PopKind::None && m_mouseX >= x && m_mouseX <= x + w
-            && m_mouseY >= y && m_mouseY <= y + headerH;
-        drawRoundRectPx(m_baseDraw, x + 1.f * u, y + 1.f * u, w - 2.f * u, headerH - 1.f * u, 2.4f * u,
-                        hoverHeader ? m_pal.headerHover : m_pal.header);
-        addLabel(m_baseLabels, fitText(spec.title, true, 13.f * u, w - 2.f * padX - 14.f * u), true, 13.f * u,
-                 m_pal.white, x + padX, y + headerH * 0.5f);
-        drawTriPx(m_baseDraw, x + w - padX - 4.f * u, y + headerH * 0.5f, 6.f * u, collapsed ? 0 : 1, m_pal.white);
-        addBaseHit(BaseKind::PanelHeader, spec.key, x, y, w, headerH);
-    } else {
-        drawRoundRectPx(m_baseDraw, x, top, w, bottom - top, 0.f, m_pal.panel, 1.f * u, &m_pal.border);
-    }
-    if (collapsed) return;
-
-    const float rowAreaTop = y + headerH + padY;
-    const float rowX = x + 3.f * u;
-    const float rowW = w - 6.f * u;
-    for (std::size_t i = 0; i < spec.rows.size(); ++i) {
-        const float ry = rowAreaTop + static_cast<float>(i) * rowH;
-        if (ry < viewTop || ry + rowH > viewBottom) continue;
-        const ModuleState* state = spec.rows[i];
-        buildModuleRow(m_baseDraw, m_baseLabels, rowX, ry, rowW, rowH, state);
-        addBaseHit(BaseKind::ModuleRow, state->def.id, rowX, ry, rowW, rowH);
-        if (hasPopover(state)) addBaseHit(BaseKind::ModuleArrow, state->def.id, rowX, ry, rowW, rowH);
-    }
-}
-
 void PulseOverlay::redrawHover() {
     if (!m_hoverDraw) return;
     m_hoverDraw->clear();
