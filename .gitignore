@@ -1,0 +1,25 @@
+# Build output
+build/
+build-core/
+out/
+dist/
+*.geode
+*.dll
+*.pdb
+*.lib
+*.exe
+*.o
+*.obj
+
+# Local tooling
+.vscode/
+.idea/
+.cache/
+cpm-cache/
+compile_commands.json
+
+# Local runtime data
+runtime/
+*.log
+*.tmp
+*.bak

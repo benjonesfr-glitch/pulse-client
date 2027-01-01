@@ -1,0 +1,28 @@
+{
+	"geode": "6.2.1",
+	"version": "v0.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "pulse.client",
+	"name": "PULSE Client",
+	"developer": "PULSE Team",
+	"description": "Advanced Geometry Dash utility client: practice isolation, replay studio, frame correction, physics analysis, creator tools and a customizable dark interface.",
+	"tags": [
+		"utility",
+		"enhancement",
+		"editor",
+		"customization",
+		"cheats"
+	],
+	"links": {
+		"source": "https://github.com/benjonesfr-glitch/pulse-client"
+	},
+	"resources": {
+		"files": [
+			"resources/logo.png",
+			"resources/themes/*.json",
+			"resources/packs/default/click-pack.json"
+		]
+	}
+}
