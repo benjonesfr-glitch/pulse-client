@@ -39,7 +39,7 @@ if (PULSE_CORE_ONLY)
 endif()
 
 if (NOT DEFINED ENV{GEODE_SDK})
-    message(FATAL_ERROR "GEODE_SDK is not defined. Set it to a Geode SDK 6.2.1 checkout, or configure with -DPULSE_CORE_ONLY=ON for the standalone core build.")
+    message(FATAL_ERROR "GEODE_SDK is not defined. Set it to a Geode SDK 6.2.0 checkout, or configure with -DPULSE_CORE_ONLY=ON for the standalone core build.")
 endif()
 
 # Geode runtime layer: hooks, UI, overlays and module wiring.
@@ -54,7 +54,9 @@ file(GLOB_RECURSE PULSE_GEODE_SOURCES CONFIGURE_DEPENDS
 
 add_library(PULSE SHARED ${PULSE_GEODE_SOURCES})
 target_include_directories(PULSE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(PULSE PRIVATE pulse_core)
+# Geode's setup_geode_mod links with the plain (keyword-less) signature, so this
+# call must stay plain too; mixing keyword and plain signatures is a CMake error.
+target_link_libraries(PULSE pulse_core)
 
 if (MSVC)
     target_compile_options(PULSE PRIVATE /W4 /permissive- /utf-8 /bigobj)
