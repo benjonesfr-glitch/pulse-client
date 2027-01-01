@@ -178,13 +178,11 @@ void KeybindRuntime::initialize() {
         }
     }
 
-    if (!g_keyListener) {
-        g_keyListener = geode::KeyboardInputEvent().listen([this](geode::KeyboardInputData& data) {
-            const bool release = data.action == geode::KeyboardInputData::Action::Release;
-            const bool repeat = data.action == geode::KeyboardInputData::Action::Repeat;
-            onKeyEvent(static_cast<int>(data.key), static_cast<std::uint8_t>(data.modifiers), release, repeat);
-        });
-    }
+    g_keyListener = geode::KeyboardInputEvent().listen([this](geode::KeyboardInputData& data) {
+        const bool release = data.action == geode::KeyboardInputData::Action::Release;
+        const bool repeat = data.action == geode::KeyboardInputData::Action::Repeat;
+        onKeyEvent(static_cast<int>(data.key), static_cast<std::uint8_t>(data.modifiers), release, repeat);
+    });
 }
 
 void KeybindRuntime::registerDefaults() {
