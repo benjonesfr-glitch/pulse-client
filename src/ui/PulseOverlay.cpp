@@ -199,6 +199,7 @@ bool PulseOverlay::init() {
     }
 
     scheduleUpdate();
+    log::info("PULSE overlay init complete");
     return true;
 }
 
@@ -251,6 +252,7 @@ void PulseOverlay::onAttachedToScene() {
     m_layoutDirty = true;
     m_chromeDirty = true;
     m_contentDirty = true;
+    log::info("PULSE overlay attached-to-scene state");
 }
 
 void PulseOverlay::setPanelVisible(bool open) {
@@ -911,6 +913,7 @@ ccColor3B PulseOverlay::classColor(Classification c) {
 // Touch
 
 void PulseOverlay::registerWithTouchDispatcher() {
+    log::info("PULSE overlay registerWithTouchDispatcher prio={}", static_cast<int>(cocos2d::kCCMenuHandlerPriority + 1));
     cocos2d::CCTouchDispatcher::get()->addTargetedDelegate(this, cocos2d::kCCMenuHandlerPriority + 1, true);
 }
 
@@ -1211,6 +1214,11 @@ void PulseOverlay::updateHud() {
 void PulseOverlay::update(float dt) {
     if (!m_client) return;
     if (dt < 0.f) dt = 0.f;
+    static bool loggedFirst = false;
+    if (!loggedFirst) {
+        loggedFirst = true;
+        log::info("PULSE overlay first update dt={:.3f}", dt);
+    }
 
     auto* director = cocos2d::CCDirector::sharedDirector();
     if (director) {
@@ -1226,7 +1234,10 @@ void PulseOverlay::update(float dt) {
 
     if (m_layoutDirty) {
         layoutForWindow();
+        log::info("PULSE overlay layout win={:.0f}x{:.0f} cols={} colW={:.0f} rows={:.0f}", m_winW, m_winH,
+                  m_maxCols, m_colW, m_rowsPerCol);
         buildWorkspaces();
+        log::info("PULSE overlay workspaces={}", m_workspaceCount);
         m_layoutDirty = false;
         m_chromeDirty = true;
         m_contentDirty = true;
@@ -1272,6 +1283,11 @@ void PulseOverlay::update(float dt) {
     if (m_hudTimer >= 0.2) {
         m_hudTimer = 0.0;
         updateHud();
+    }
+    static bool loggedFrames = false;
+    if (!loggedFrames && m_hudTimer > 0.0) {
+        loggedFrames = true;
+        log::info("PULSE overlay update path OK");
     }
 }
 
