@@ -210,6 +210,7 @@ void PulseClient::setStatus(std::string text) {
 void PulseClient::setPanelOpen(bool open) {
     if (m_panelOpen == open) return;
     m_panelOpen = open;
+    log::info("PULSE panel {}", open ? "opened" : "closed");
     if (open) ensureOverlay();
     if (auto* overlay = PulseOverlay::shared()) overlay->setPanelVisible(open);
 }
@@ -228,6 +229,16 @@ void PulseClient::ensureOverlay() {
     if (overlay->getParent() != scene) {
         overlay->removeFromParentAndCleanup(false);
         scene->addChild(overlay, 100000);
+        // Running scenes can be scaled by GD's resolution fit; normalise the
+        // overlay so its layout points map 1:1 onto CCDirector::getWinSize().
+        float parentScale = scene->getScale();
+        if (scene->getParent()) parentScale *= scene->getParent()->getScale();
+        if (parentScale <= 0.01f || parentScale > 100.f) parentScale = 1.f;
+        overlay->setScale(1.f / parentScale);
+        const CCSize win = cocos2d::CCDirector::sharedDirector()->getWinSize();
+        log::info("PULSE overlay attached (scene scale {:.3f}, win {:.0f}x{:.0f}, scene {:.0f}x{:.0f} anchor {:.2f},{:.2f})",
+                  parentScale, win.width, win.height, scene->getContentSize().width, scene->getContentSize().height,
+                  scene->getAnchorPoint().x, scene->getAnchorPoint().y);
         overlay->onAttachedToScene();
     }
 }
@@ -246,6 +257,7 @@ void PulseClient::onEditorOpened() {
 
 void PulseClient::onKeyPress(int keyCode, std::uint8_t modifiers, bool release, bool repeat) {
     if (release || repeat) return;
+    log::debug("PULSE key {} (0x{:02X}) mods {}", keyCode, keyCode, modifiers);
     if (keyCode == 0x09) { // TAB
         togglePanel();
         return;
