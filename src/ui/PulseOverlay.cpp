@@ -1412,8 +1412,8 @@ void PulseOverlay::buildMenuList(const std::vector<const ModuleState*>& rows, co
             const float rowX = colX + 3.f * u;
             const float rowW = panelW - 6.f * u;
             buildModuleRow(m_baseDraw, m_baseLabels, rowX, ry, rowW, rowH, state);
-            addBaseHit(BaseKind::ModuleRow, state->def.id, rowX, ry, rowW, rowH);
-            if (hasPopover(state)) addBaseHit(BaseKind::ModuleArrow, state->def.id, rowX, ry, rowW, rowH);
+            // Whole row is the toggle target; settings open on right-click.
+            addBaseHit(BaseKind::ModuleRow, state->def.id, rowX, ry - 1.f * u, rowW, rowH + 2.f * u);
         }
     }
 }
@@ -2045,6 +2045,9 @@ void PulseOverlay::update(float dt) {
 void PulseOverlay::toggleModule(const std::string& id) {
     if (!m_client) return;
     m_client->modules().toggle(id);
+    m_client->save();
+    const auto* state = m_client->modules().find(id);
+    m_client->setStatus((state && state->enabled ? "Enabled: " : "Disabled: ") + (state ? state->def.name : id));
     m_baseDirty = true;
     m_overDirty = true;
 }
