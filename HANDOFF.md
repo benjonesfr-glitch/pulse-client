@@ -21,6 +21,14 @@ State as of 2027-01-02 (runtime + overlay UI pass).
   `53256979126`, installed locally; visual confirmation of the new check/X
   marks was blocked because the foreground window was switched mid-test.
 
+## Lockup lead (2027-01-02 ~01:25)
+
+- Live `config.json` had `speedhack.speedhack` enabled with
+  `multiplier: 0.14`, `preset: "1.00x"` — the game runs at 14% speed in levels,
+  which looks like a freeze. Check this first if "locks up" is reported again.
+- One-shot action rows now draw the purple play button in build `fd4b34d`
+  (artifact installed locally 01:22:50).
+
 ## Immediate next steps
 
 1. Verify the new check/X checkbox visuals and row-toggle behavior in-game

@@ -31,9 +31,12 @@ mitigated, `[x]` fixed/closed with evidence.
 ## Open (UI redesign, 2027-01)
 
 - [ ] **Reported intermittent lockups.** No crash/hang was logged in the Geode
-  log; interactively observed only as clean shutdowns. Needs a reproduction
-  (which module/menu was active, whether in a level, whether a toast or popover
-  was open) before a root cause can be fixed.
+  log; interactively observed only as clean shutdowns. Getting-started
+  suspicion: `speedhack.speedhack` is enabled in the live config at 0.14x
+  (`multiplier: 0.14`, `preset: "1.00x"`), which slows the whole level to 14%
+  and feels like a freeze. Check whether disabling/resetting Speedhack removes
+  the symptom. Otherwise needs a reproduction (which module/menu was active,
+  whether in a level, whether a toast or popover was open).
 - [ ] **Macro Studio and Frame Correction have no timeline UI.** Actions are
   one-shot overlay modules reporting via toasts; they need a recorded replay
   (and a second reference replay for Frame Correction). See
