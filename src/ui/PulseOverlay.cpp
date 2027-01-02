@@ -51,6 +51,33 @@ std::string toLower(std::string_view text) {
     return out;
 }
 
+// Modules the runtime treats as one-shot actions: toggling them fires once and
+// auto-disables on the next frame. The overlay renders a play button instead
+// of a checkbox so they never look like a toggle that refuses to stay on.
+bool isOneShotAction(std::string_view id) {
+    static constexpr std::string_view kActions[] = {
+        "replay.pause", "replay.resume", "replay.stop", "replay.restart-playback",
+        "replay.frame-step", "replay.metadata", "replay.duration", "replay.event-count",
+        "replay.save", "replay.save-as", "replay.load", "replay.delete", "replay.duplicate",
+        "replay.library", "replay.search", "replay.recovery", "replay.import",
+        "replay.export", "replay.open-folder",
+        "macro.insert-click", "macro.delete-click", "macro.move-click", "macro.adjust-hold",
+        "macro.adjust-release", "macro.exact-timestamp", "macro.insert-ticks",
+        "macro.remove-ticks", "macro.shift-inputs", "macro.copy", "macro.cut", "macro.paste",
+        "macro.duplicate", "macro.undo", "macro.redo", "macro.merge", "macro.split",
+        "macro.trim", "macro.swap-players", "macro.input-snapping",
+        "macro.section-simulation", "macro.validation", "macro.original-comparison",
+        "correction.frame-correction", "correction.reference-matching",
+        "correction.automatic-replay-alignment", "correction.manual-alignment",
+        "correction.early-input-correction", "correction.late-input-correction",
+        "correction.replay-input-snapping", "correction.corrected-replay-comparison",
+    };
+    for (const auto action : kActions) {
+        if (action == id) return true;
+    }
+    return false;
+}
+
 std::vector<std::string> tokenizeLower(std::string_view text) {
     std::vector<std::string> out;
     std::string cur;
@@ -952,6 +979,7 @@ float PulseOverlay::modulePopoverHeight(const ModuleState* state) const {
             textWidthPx(state->def.description, false, 10.f * u) / std::max(1.f, m_metrics.popWpx() - 2.f * pad)))));
         h += static_cast<float>(lines) * 12.f * u + 4.f * u;
     }
+    if (isOneShotAction(state->def.id)) h += 12.f * u + 4.f * u;
     h += 21.f * u + 3.f * u; // keybind row
     for (const auto& def : state->def.settings) {
         const bool numeric = def.type == SettingType::Int || def.type == SettingType::Float;
@@ -1528,7 +1556,13 @@ void PulseOverlay::buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* la
     const float cbSize = m_metrics.checkboxPx();
     const float cbX = rowX + 4.f * u;
     const float cbY = rowY + (rowHpx - cbSize) * 0.5f;
-    drawCheckbox(draw, cbX, cbY, cbSize, state->enabled);
+    const bool action = isOneShotAction(state->def.id);
+    if (action) {
+        drawRoundRectPx(draw, cbX, cbY, cbSize, cbSize, 3.0f * u, m_pal.accent, 1.f * u, &m_pal.accentBright);
+        drawTriPx(draw, cbX + cbSize * 0.55f, cbY + cbSize * 0.5f, cbSize * 0.62f, 0, design::rgb(0x15, 0x11, 0x1D));
+    } else {
+        drawCheckbox(draw, cbX, cbY, cbSize, state->enabled);
+    }
 
     const bool pop = hasPopover(state);
     const float arrowZone = pop ? 14.f * u : 0.f;
@@ -1540,7 +1574,8 @@ void PulseOverlay::buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* la
     if (!value.empty()) {
         const float valFont = 12.f * u;
         const std::string fittedValue = fitText(value, false, valFont, std::max(12.f * u, rowW * 0.42f));
-        addLabel(labels, fittedValue, false, valFont, state->enabled ? m_pal.accent : m_pal.textDim, rightEdge,
+        addLabel(labels, fittedValue, false, valFont,
+                 state->enabled || action ? m_pal.accent : m_pal.textDim, rightEdge,
                  rowY + rowHpx * 0.5f, 1.f);
         valW = textWidthPx(fittedValue, false, valFont);
     }
@@ -1548,7 +1583,8 @@ void PulseOverlay::buildModuleRow(cocos2d::CCDrawNode* draw, cocos2d::CCNode* la
     const float nameX = cbX + cbSize + 6.f * u;
     const float nameMax = std::max(16.f * u, rightEdge - valW - 6.f * u - nameX);
     const std::string fittedName = fitText(state->def.name, false, 13.f * u, nameMax);
-    addLabel(labels, fittedName, false, 13.f * u, state->enabled ? m_pal.text : m_pal.textDim, nameX,
+    addLabel(labels, fittedName, false, 13.f * u,
+             state->enabled || action ? m_pal.text : m_pal.textDim, nameX,
              rowY + rowHpx * 0.5f);
 
     if (state->favorite) {
@@ -1661,6 +1697,12 @@ void PulseOverlay::buildModulePopover(const std::string& id) {
         cy += static_cast<float>(lines.size()) * 12.f * u + 4.f * u;
     }
 
+    if (isOneShotAction(id)) {
+        addLabel(m_overLabels, "One-shot action - press the play button to run", false, 10.f * u, m_pal.accent,
+                 x + pad, cy + 6.f * u);
+        cy += 12.f * u + 4.f * u;
+    }
+
     // Module keybind row
     {
         const float rh = 21.f * u;
@@ -1752,7 +1794,16 @@ void PulseOverlay::buildModulePopover(const std::string& id) {
         for (const auto* child : kids) {
             const float rh = 21.f * u;
             if (hovered(cy, rh)) drawRoundRectPx(m_overDraw, rowX, cy, rowW, rh, 2.f * u, m_pal.rowHover);
-            drawCheckbox(m_overDraw, rowX + 2.f * u, cy + (rh - 10.f * u) * 0.5f, 10.f * u, child->enabled);
+            if (isOneShotAction(child->def.id)) {
+                const float icon = 10.f * u;
+                const float ix = rowX + 2.f * u;
+                const float iy = cy + (rh - icon) * 0.5f;
+                drawRoundRectPx(m_overDraw, ix, iy, icon, icon, 2.2f * u, m_pal.accent, 1.f * u, &m_pal.accentBright);
+                drawTriPx(m_overDraw, ix + icon * 0.55f, iy + icon * 0.5f, icon * 0.62f, 0,
+                          design::rgb(0x15, 0x11, 0x1D));
+            } else {
+                drawCheckbox(m_overDraw, rowX + 2.f * u, cy + (rh - 10.f * u) * 0.5f, 10.f * u, child->enabled);
+            }
             const bool childPop = hasPopover(child);
             const float rightEdge = rowX + rowW - (childPop ? 14.f * u : 2.f * u);
             const std::string val = rowValueText(child);
@@ -1766,7 +1817,8 @@ void PulseOverlay::buildModulePopover(const std::string& id) {
             const float nameX = rowX + 17.f * u;
             const float nameMax = std::max(12.f * u, rightEdge - valW - 4.f * u - nameX);
             addLabel(m_overLabels, fitText(child->def.name, false, 12.f * u, nameMax), false, 12.f * u,
-                     child->enabled ? m_pal.text : m_pal.textDim, nameX, cy + rh * 0.5f);
+                     child->enabled || isOneShotAction(child->def.id) ? m_pal.text : m_pal.textDim, nameX,
+                     cy + rh * 0.5f);
             if (child->favorite) {
                 drawStarPx(m_overDraw, rowX + rowW - (childPop ? 20.f * u : 7.f * u), cy + rh * 0.5f, 4.f * u,
                            m_pal.star);
