@@ -25,7 +25,7 @@ struct Metrics {
     float padX = 6.f;
     float padY = 2.f;
     float margin = 8.f;
-    float checkbox = 11.f;
+    float checkbox = 13.f;
     float triW = 6.f;
     float fontHeader = 13.f;
     float fontRow = 13.f;

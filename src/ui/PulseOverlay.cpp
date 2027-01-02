@@ -604,17 +604,24 @@ void PulseOverlay::drawCheckbox(cocos2d::CCDrawNode* node, float x, float y, flo
     if (!node || sizePx <= 0.f) return;
     const float u = m_uiScale;
     const float radius = sizePx * 0.22f;
-    const design::Color fill = checked ? m_pal.checkboxOn : m_pal.checkboxOff;
-    const design::Color border = checked ? design::mix(m_pal.checkboxOn, m_pal.white, 0.18f) : m_pal.border;
-    drawRoundRectPx(node, x, y, sizePx, sizePx, radius, fill, 1.f * u, &border);
+    const design::Color fill = checked ? m_pal.success : m_pal.checkboxOff;
+    const design::Color border = checked ? design::mix(m_pal.success, m_pal.white, 0.30f)
+                                         : design::rgb(0x6A, 0x6A, 0x72);
+    drawRoundRectPx(node, x, y, sizePx, sizePx, radius, fill, 1.2f * u, &border);
+    const float thick = std::max(1.8f * u, sizePx * 0.17f);
     if (checked) {
-        const design::Color mark = m_pal.white;
-        const float thick = std::max(1.4f * u, sizePx * 0.15f);
-        const float ax = x + sizePx * 0.22f, ay = y + sizePx * 0.52f;
-        const float bx = x + sizePx * 0.43f, by = y + sizePx * 0.73f;
-        const float cx = x + sizePx * 0.79f, cy = y + sizePx * 0.28f;
+        const design::Color mark = design::rgb(0x0E, 0x1A, 0x12);
+        const float ax = x + sizePx * 0.20f, ay = y + sizePx * 0.54f;
+        const float bx = x + sizePx * 0.41f, by = y + sizePx * 0.75f;
+        const float cx = x + sizePx * 0.80f, cy = y + sizePx * 0.26f;
         drawLinePx(node, ax, ay, bx, by, thick, mark);
         drawLinePx(node, bx, by, cx, cy, thick, mark);
+    } else {
+        // Unchecked reads as a clear X so off rows are never ambiguous.
+        const design::Color mark = design::rgb(0xE0, 0xE0, 0xE6);
+        const float lo = 0.26f, hi = 0.74f;
+        drawLinePx(node, x + sizePx * lo, y + sizePx * lo, x + sizePx * hi, y + sizePx * hi, thick, mark);
+        drawLinePx(node, x + sizePx * hi, y + sizePx * lo, x + sizePx * lo, y + sizePx * hi, thick, mark);
     }
 }
 
@@ -2044,8 +2051,8 @@ void PulseOverlay::update(float dt) {
 
 void PulseOverlay::toggleModule(const std::string& id) {
     if (!m_client) return;
+    // ModuleManager's change callback persists the config on every notification.
     m_client->modules().toggle(id);
-    m_client->save();
     const auto* state = m_client->modules().find(id);
     m_client->setStatus((state && state->enabled ? "Enabled: " : "Disabled: ") + (state ? state->def.name : id));
     m_baseDirty = true;
