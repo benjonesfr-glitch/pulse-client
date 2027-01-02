@@ -16,7 +16,12 @@ mitigated, `[x]` fixed/closed with evidence.
   outline so checkboxes remain visible under the mouse.
 - [x] **Row toggle finicky / arrow zone swallowed clicks.** Any left-press on a
   module row toggles it; settings open on right-click. Checkbox enlarged to
-  13 px with green check (on) and clear X (off).
+  14 px with green check (on) and thin red X (off).
+- [x] **"Can't turn Frame Correction on" / macro rows snap back off.** Those
+  rows are one-shot actions (`pollActions` fires on rising edge then disables
+  them). They now draw a purple play button instead of a checkbox and the
+  module popover labels them one-shot actions. See
+  `docs/guides/replay-macro-frame-correction.md`.
 - [x] **Hidden search/filters persisted across menu switches.** Opening a
   category, ESC, outside-click and closing the panel now clear the search
   query and favorites/active filters.

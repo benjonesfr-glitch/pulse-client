@@ -20,7 +20,8 @@ inside Geometry Dash 2.2091 + Geode 6.2.0.
   theme, scale, settings, reset layout), right-click settings popovers,
   `ui.v3` persistence. Visually verified at 1600x900 windowed (search results,
   row toggle, popover, Gameplay/Macro Studio dropdowns, persistence of open
-  menu). On/off indicators: green check (on) / clear X (off).
+  menu). On/off indicators: green check (on) / thin red X (off); one-shot
+  runtime actions show a purple play button (RUN) instead of a checkbox.
 - **Runtime features (compiled, partially verified):** Replay recording and
   playback, Macro Studio edit actions, Frame Correction, physics/hitboxes,
   speedhack, practice, display, visuals and creator/editor runtimes are wired

@@ -16,8 +16,13 @@ Keep a Changelog; versions follow the project roadmap (v0.1.0 â†’ v2.0.0).
   under the cursor (translucent CCDrawNode fills rendered opaque).
 - Module rows: left-click anywhere on the row toggles the module (press
   action); settings/open arrow opened with right-click. Rows have a larger
-  checkbox (13 px) and unambiguous state marks: green check when enabled,
-  dark box with a clear X when disabled.
+  checkbox (14 px) and unambiguous state marks: green check when enabled,
+  dark box with a thin red X when disabled.
+- One-shot runtime actions (Replay transport, Macro Studio, Frame Correction
+  actions) now render with a purple play button instead of a checkbox, and
+  their popover states "One-shot action - press the play button to run". These
+  modules fire once and auto-disable by design; previously they looked like
+  toggles that refused to stay on.
 - Switching or closing a menu clears the hidden search query and
   favorites/active filters so they cannot silently reopen or stale-filter.
 

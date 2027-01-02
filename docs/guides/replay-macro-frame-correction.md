@@ -10,9 +10,11 @@ timelines stored in the replay library:
 
 Every tool reports its result as a toast in the bottom-right corner of the
 screen (requires `General → Notifications`). Most modules in the Macro Studio
-and Frame Correction categories are **one-shot actions**: enabling one fires
-immediately and the checkbox turns itself back off. Modules that stay checked
-are stateful recorders/players (`Record`, `Auto Record`, `Replay Playback`).
+and Frame Correction categories are **one-shot actions**: their row shows a
+purple play button instead of a checkbox. Clicking the row runs the action
+once; the runtime immediately resets it, and the toast reports the result.
+Modules that stay checked (green check / red X) are stateful recorders,
+players and settings (`Record`, `Auto Record`, `Replay Playback`, etc.).
 
 ---
 
@@ -132,7 +134,8 @@ Steps:
      input may be from the reference and still be matched/corrected.
    - `Correction Strength` / `Correction Tolerance` etc. control how many of
      the eligible inputs are moved.
-5. Enable **Frame Correction** (one-shot). The toast reports e.g.
+5. Click **Frame Correction** (its row has a purple play button; the frame
+   correction settings inside it stay persistent). The toast reports e.g.
    `Frame Correction: moved 12 event(s), 30 matched`. The corrected timeline
    replaces the working copy and is marked corrected/assisted.
 6. Enable **Replay Playback** in the level to test the corrected replay.

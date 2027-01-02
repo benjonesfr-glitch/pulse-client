@@ -6,8 +6,10 @@ State as of 2027-01-02 (runtime + overlay UI pass).
 
 - `main` on `https://github.com/benjonesfr-glitch/pulse-client`; latest UI
   fixes: `c55463f` (clear hidden search/filters), `87a1b5a` (whole row toggles
-  on press; settings via right-click), `822a044` (13 px checkbox with green
-  check = on / clear X = off; removed duplicate config save).
+  on press; settings via right-click), `9acf191` (14 px checkbox with green
+  check = on / thin red X = off), `fd4b34d` (one-shot Replay/Macro/Frame
+  Correction action rows draw a purple play button + popover hint instead of a
+  checkbox that snaps off).
 - Local `main`/`origin/main` refs were restored after a server restart left
   `.git/refs/heads/main` empty; commit objects were intact.
 - 724 modules registered (37 categories). Core tests 112/112 local.
