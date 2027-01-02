@@ -603,23 +603,28 @@ void PulseOverlay::drawStarPx(cocos2d::CCDrawNode* node, float cx, float cy, flo
 void PulseOverlay::drawCheckbox(cocos2d::CCDrawNode* node, float x, float y, float sizePx, bool checked) {
     if (!node || sizePx <= 0.f) return;
     const float u = m_uiScale;
-    const float radius = sizePx * 0.22f;
-    const design::Color fill = checked ? m_pal.success : m_pal.checkboxOff;
-    const design::Color border = checked ? design::mix(m_pal.success, m_pal.white, 0.30f)
-                                         : design::rgb(0x6A, 0x6A, 0x72);
-    drawRoundRectPx(node, x, y, sizePx, sizePx, radius, fill, 1.2f * u, &border);
-    const float thick = std::max(1.8f * u, sizePx * 0.17f);
+    const float radius = sizePx * 0.20f;
+    const float borderW = std::max(1.f * u, sizePx * 0.075f);
     if (checked) {
-        const design::Color mark = design::rgb(0x0E, 0x1A, 0x12);
+        const design::Color fill = m_pal.success;
+        const design::Color border = design::mix(m_pal.success, m_pal.white, 0.35f);
+        drawRoundRectPx(node, x, y, sizePx, sizePx, radius, fill, borderW, &border);
+        const design::Color mark = design::rgb(0x0B, 0x1A, 0x11);
+        const float thick = std::max(1.4f * u, sizePx * 0.15f);
         const float ax = x + sizePx * 0.20f, ay = y + sizePx * 0.54f;
-        const float bx = x + sizePx * 0.41f, by = y + sizePx * 0.75f;
-        const float cx = x + sizePx * 0.80f, cy = y + sizePx * 0.26f;
+        const float bx = x + sizePx * 0.42f, by = y + sizePx * 0.76f;
+        const float cx = x + sizePx * 0.81f, cy = y + sizePx * 0.25f;
         drawLinePx(node, ax, ay, bx, by, thick, mark);
         drawLinePx(node, bx, by, cx, cy, thick, mark);
     } else {
-        // Unchecked reads as a clear X so off rows are never ambiguous.
-        const design::Color mark = design::rgb(0xE0, 0xE0, 0xE6);
-        const float lo = 0.26f, hi = 0.74f;
+        // Off: dark box with a thin, crisp red X. Thick strokes at 14 px read
+        // as a white blob, so the X stays about 1 px per 10 px of box.
+        const design::Color fill = design::rgb(0x24, 0x24, 0x28);
+        const design::Color border = design::rgb(0x5E, 0x5E, 0x66);
+        drawRoundRectPx(node, x, y, sizePx, sizePx, radius, fill, borderW, &border);
+        const design::Color mark = design::rgb(0xFF, 0x63, 0x63);
+        const float thick = std::max(1.1f * u, sizePx * 0.105f);
+        const float lo = 0.27f, hi = 0.73f;
         drawLinePx(node, x + sizePx * lo, y + sizePx * lo, x + sizePx * hi, y + sizePx * hi, thick, mark);
         drawLinePx(node, x + sizePx * hi, y + sizePx * lo, x + sizePx * lo, y + sizePx * hi, thick, mark);
     }
