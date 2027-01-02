@@ -3,6 +3,36 @@
 All notable changes to PULSE Client are recorded here. Format follows
 Keep a Changelog; versions follow the project roadmap (v0.1.0 â†’ v2.0.0).
 
+## [Unreleased]
+
+### Changed
+- Overlay navigation redesigned as a compact top category bar with one stored
+  dropdown per category (multi-column list) plus a PULSE control dropdown
+  (search, favorites, active filter, profiles, themes, scale, settings, reset
+  layout). `ui.v3.menu` persists the open menu across restarts.
+- PULSE control panel widened to 280 px; category dropdown columns widened to
+  270 px so all Gameplay/Practice module names fit untruncated.
+- Hover highlight is drawn as an accent outline so checkboxes stay readable
+  under the cursor (translucent CCDrawNode fills rendered opaque).
+- Module rows: left-click anywhere on the row toggles the module (press
+  action); settings/open arrow opened with right-click. Rows have a larger
+  checkbox (13 px) and unambiguous state marks: green check when enabled,
+  dark box with a clear X when disabled.
+- Switching or closing a menu clears the hidden search query and
+  favorites/active filters so they cannot silently reopen or stale-filter.
+
+### Fixed
+- Font atlas baseline fixed in `tools/gen_font.py` (glyphs no longer clipped)
+  and regenerated atlases.
+- Startup crash (`0xc0000374`) caused by font resource path; fonts now load
+  from `pulse.client/pulse_regular.fnt` and `pulse.client/pulse_medium.fnt`.
+- Removed duplicate config write on module toggle (ModuleManager change
+  callback already persists configuration).
+
+### Added
+- `docs/guides/replay-macro-frame-correction.md` — practical recording,
+  playback, Macro Studio and Frame Correction usage with troubleshooting.
+
 ## [0.1.0] â€” 2026-12-31 â€” Milestone 1: Foundation
 
 ### Added

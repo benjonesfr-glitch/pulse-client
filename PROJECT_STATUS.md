@@ -1,27 +1,34 @@
 ﻿# PULSE Client — Project Status
 
-**Version:** v0.1.0 (Milestone 1 — foundation)
-**Last updated:** 2027-01-01
+**Version:** v0.1.0 (Milestone 1 — foundation, runtime + UI pass in progress)
+**Last updated:** 2027-01-02
 **Target:** Geometry Dash 2.2091 · Geode SDK 6.2.0 · Windows x64 · C++23
 
 ## Summary
 
 Milestone 1 delivered the complete platform-independent `pulse_core` engine
 (config, modules, keybinds, profiles, session integrity, replay/TAS, physics
-model, analytics, creator suite, plugin registry), a Cocos2d-only in-game
-runtime layer (hooks, HUD, paged menu, settings editor, statistics view), the
-build/test infrastructure, a green cloud build and a first `.geode` artifact
-that loads inside Geometry Dash 2.2091 + Geode 6.2.0.
+model, analytics, creator suite, plugin registry) plus the in-game runtime and
+a redesigned dropdown overlay. The mod builds green on GitHub Actions and loads
+inside Geometry Dash 2.2091 + Geode 6.2.0.
 
-- **Core unit tests:** 97 / 97 passing locally (MinGW g++ 16.2, CMake + Ninja)
-  and on GitHub Actions Linux (`ctest`, run 53065500381).
-- **Geode cloud build:** green on `main` (run 53067049456, commit 14418c3);
-  artifact `pulse.client.geode` 309,864 bytes downloaded and inspected.
-- **In-game load:** verified — mod binary loads, all ten `$modify` hooks are
-  enabled, `PULSE Client 0.1.0 initialized (15 modules)` logged, no ERROR/FATAL
-  lines, save directory scaffold created.
-- **In-game interactive behavior** (HUD, panel, toggles, playback, No-Clip):
-  not yet manually verified; see `TESTING.md`.
+- **Core unit tests:** 112 / 112 passing locally (`cmake --build build-core`,
+  `pulse_core_tests.exe`).
+- **Runtime catalog:** 724 modules across 37 categories registered at init.
+- **Overlay:** top category chip bar with one multi-column dropdown per
+  category, PULSE control dropdown (search, favorites, active filter, profiles,
+  theme, scale, settings, reset layout), right-click settings popovers,
+  `ui.v3` persistence. Visually verified at 1600x900 windowed (search results,
+  row toggle, popover, Gameplay/Macro Studio dropdowns, persistence of open
+  menu). On/off indicators: green check (on) / clear X (off).
+- **Runtime features (compiled, partially verified):** Replay recording and
+  playback, Macro Studio edit actions, Frame Correction, physics/hitboxes,
+  speedhack, practice, display, visuals and creator/editor runtimes are wired
+  through `src/runtime/*.cpp` (sources from team workers). In-game verification
+  is ongoing; macro/frame-correction workflow is documented in
+  `docs/guides/replay-macro-frame-correction.md`.
+- **Known open items:** intermittent lockup reports without a log/repro yet;
+  full visual acceptance across all five resolutions still pending.
 
 ## Session Integrity
 

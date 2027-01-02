@@ -3,6 +3,41 @@
 Nothing is hidden here. Items are ordered by severity. `[ ]` open, `[~]`
 mitigated, `[x]` fixed/closed with evidence.
 
+## Resolved (UI redesign, 2027-01)
+
+- [x] **Startup crash `0xc0000374`.** Font resource paths used the wrong Geode
+  prefix; fixed to `pulse.client/pulse_regular.fnt` / `pulse.client/pulse_medium.fnt`.
+- [x] **Clipped/broken glyphs.** `tools/gen_font.py` used wrong baseline
+  (`ascent + y0` with `ls` anchor); fixed to `(-x0, -y0)`, atlases regenerated.
+- [x] **Masonry column wall unreadable/clipped.** Replaced with top category
+  bar + one multi-column dropdown per category + PULSE control dropdown;
+  columns widened so Gameplay/Practice labels fit untruncated.
+- [x] **Translucent hover fills rendered opaque.** Hover is now a 1.4 px accent
+  outline so checkboxes remain visible under the mouse.
+- [x] **Row toggle finicky / arrow zone swallowed clicks.** Any left-press on a
+  module row toggles it; settings open on right-click. Checkbox enlarged to
+  13 px with green check (on) and clear X (off).
+- [x] **Hidden search/filters persisted across menu switches.** Opening a
+  category, ESC, outside-click and closing the panel now clear the search
+  query and favorites/active filters.
+- [x] **Double config write per toggle.** Removed redundant save from
+  `PulseOverlay::toggleModule`; ModuleManager change callback persists config.
+
+## Open (UI redesign, 2027-01)
+
+- [ ] **Reported intermittent lockups.** No crash/hang was logged in the Geode
+  log; interactively observed only as clean shutdowns. Needs a reproduction
+  (which module/menu was active, whether in a level, whether a toast or popover
+  was open) before a root cause can be fixed.
+- [ ] **Macro Studio and Frame Correction have no timeline UI.** Actions are
+  one-shot overlay modules reporting via toasts; they need a recorded replay
+  (and a second reference replay for Frame Correction). See
+  `docs/guides/replay-macro-frame-correction.md`.
+- [ ] **Visual acceptance across resolutions not complete.** Verified at
+  1600x900 windowed; 1280x720, 1366x768, 1920x1080, 2560x1440 still pending.
+- [ ] **Toast opacity.** Toasts draw through CCDrawNode; verify alpha behaviour
+  (`setOpacity`) for translucent toast backgrounds.
+
 ## Resolved (Milestone 1)
 
 - [x] **CI workflows on GitHub.** Token refreshed with `workflow` scope; both

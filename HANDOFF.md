@@ -1,37 +1,39 @@
 # PULSE Client — Handoff
 
-State as of 2026-12-31 after Milestone 1 groundwork.
+State as of 2027-01-02 (runtime + overlay UI pass).
 
 ## Current repository state
 
-- `main` on `https://github.com/benjonesfr-glitch/pulse-client` includes
-  green CI commit `14418c3` ("fix: avoid non-exported
-  CCTextInputNode::closeActiveInput on 2.2091") plus this docs update.
-- `gh` token now has `workflow` scope; workflows live in `.github/workflows/`.
-- Latest green runs: Build Geode Mod `53067049456`; Core Tests green on every
-  push since `53065500381`.
-
-## What is done
-
-- Full dependency-free `pulse_core`: core, replay/Macro/Correction, physics,
-  analytics, editor, plugins. 97/97 unit tests pass locally and on Linux CI.
-- Runtime layer compiles and loads in GD 2.2091 + Geode 6.2.0: all ten hooks
-  enabled, 15 modules registered, save dir scaffold created, no log errors.
-- `.geode` artifact downloaded and inspected: `mod.json`, `pulse.client.dll`,
-  `resources/pulse.client/*`, `changelog.md`.
-- Five worker tasks in `review`: Replay `94aa507e`, Plugins `d6ed79a4`,
-  Physics `7b49c843`, Analytics `4b99ea52`, Editor `a6d236b1`.
+- `main` on `https://github.com/benjonesfr-glitch/pulse-client`; latest UI
+  fixes: `c55463f` (clear hidden search/filters), `87a1b5a` (whole row toggles
+  on press; settings via right-click), `822a044` (13 px checkbox with green
+  check = on / clear X = off; removed duplicate config save).
+- Local `main`/`origin/main` refs were restored after a server restart left
+  `.git/refs/heads/main` empty; commit objects were intact.
+- 724 modules registered (37 categories). Core tests 112/112 local.
+- Overlay verified at 1600x900 windowed: top category chip bar, multi-column
+  dropdown per category, PULSE control dropdown (search, favorites, active,
+  profiles, theme, scale, settings, reset layout), right-click module settings
+  popover, `ui.v3.menu` persistence across restart, empty search/filter state
+  when switching menus. Checkbox restyle (822a044) compiled green in CI run
+  `53256979126`, installed locally; visual confirmation of the new check/X
+  marks was blocked because the foreground window was switched mid-test.
 
 ## Immediate next steps
 
-1. Interactive runtime pass in GD: main menu → does overlay appear? TAB →
-   does panel build without crashing? Toggle modules, open settings, check
-   pause menu PULSE button, run a level with No-Clip, record/playback replay.
-   `geode.log` is the only diagnostics channel right now; add a debug log line
-   in `PulseOverlay` if panel behavior is unclear.
-2. Fix anything that pass exposes; log evidence in `TESTING.md`.
-3. Milestone 2: practice isolation hardening + verified runtime behavior.
-4. Milestone 3: Macro Studio / Frame Correction UI.
+1. Verify the new check/X checkbox visuals and row-toggle behavior in-game
+   when GD is foreground (TAB opens overlay; left-click anywhere on a row
+   toggles; right-click opens settings).
+2. Reproduce the reported intermittent "client locks up" (no crash or hang was
+   logged; previous session exited cleanly). Capture which module/menu was
+   active, whether in a level, whether a popover/toast was open.
+3. Walk through `docs/guides/replay-macro-frame-correction.md` in-game:
+   Auto Record → die → Replay Playback; then Macro Studio edit actions; then
+   Frame Correction with a second reference replay. Report any toast errors.
+4. Finish visual acceptance at 1280x720, 1366x768, 1920x1080, 2560x1440.
+5. Known non-blocking: Macro Studio/Frame Correction are action-only modules
+   with toast feedback; no timeline editor window exists yet. Many catalog
+   modules are status/visual placeholders (see worker handoffs).
 
 ## Gotchas learned from CI
 
